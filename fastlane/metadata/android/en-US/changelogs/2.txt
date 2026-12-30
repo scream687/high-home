@@ -1,1 +1,0 @@
-The app now has its permanent ID. Nothing else has changed.

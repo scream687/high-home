@@ -34,7 +34,7 @@ public class Preview {
         DriveService.kmh = 0;
         weather(21, 0, 5000, 62, false);
         Home.on = true; Home.way = Home.LIST;
-        Auto.on = Auto.here = Auto.live = Install.busy = Install.newest = false; Install.percent = -1; Install.app = ""; Auto.app = Auto.APP;
+        CarPlay.here = Install.busy = false; Install.percent = -1; Install.app = ""; CarPlay.app = CarPlay.APP;
     }
 
     static void cng(double kg) { Fuel.m.put("fuel_unit", "kg"); Fuel.m.put("litres_left", kg); Fuel.m.put("tank_litres", 9.0); Fuel.m.put("kmpl", 26.4); }
@@ -116,14 +116,11 @@ public class Preview {
             base(); Context.P.m.remove("set up"); Media.on = false; Context.P.m.put("nogps", true); Weather.W = null; Home.on = false; Context.P.m.put("home asked", true); shot(n + "-first-start", z[0], z[1]);
             for (int way = 0; way < 3; way++) { base(); Context.P.m.remove("set up"); Home.on = false; Home.way = way; Context.P.m.put("light", way == 1); shot(n + "-home-popup-" + way, z[0], z[1]); }
             base(); shot(n + "-about", z[0], z[1], "All apps", "Settings", "About and privacy, Open");
-            base(); Auto.on = true; shot(n + "-auto-new", z[0], z[1]);
-            base(); Auto.on = Auto.here = Auto.live = true; shot(n + "-auto-on", z[0], z[1]);
-            base(); Auto.on = Auto.here = true; Auto.app = "z/z"; shot(n + "-auto-other", z[0], z[1], "ZLink");
-            base(); shot(n + "-auto-page", z[0], z[1], "All apps", "Settings", "Android Auto, Set up");
-            base(); Auto.on = true; Install.app = Auto.APP; Install.percent = 100; shot(n + "-auto-loading", z[0], z[1]);
-            base(); Auto.on = Install.busy = true; shot(n + "-auto-installing", z[0], z[1], "All apps", "Settings", "Android Auto, On");
-            base(); below = true; shot(n + "-update", z[0], z[1], "All apps", "Settings");
-            base(); Install.newest = true; shot(n + "-up-to-date", z[0], z[1], "All apps", "Settings"); below = false;
+            base(); CarPlay.here = true; shot(n + "-carplay-ready", z[0], z[1]);
+            base(); shot(n + "-carplay-page", z[0], z[1], "CarPlay");
+            base(); shot(n + "-carplay-help", z[0], z[1], "CarPlay", "How to connect, Read");
+            base(); Install.app = CarPlay.APP; Install.percent = 100; shot(n + "-carplay-loading", z[0], z[1]);
+            base(); below = true; shot(n + "-settings", z[0], z[1], "All apps", "Settings"); below = false;
             base(); shot(n + "-voice", z[0], z[1], "All apps", "Settings", "Welcome voice, Off");
         }
         if (part == 0) looks();
@@ -179,6 +176,8 @@ public class Preview {
         question();
         base(); Context.P.m.put("light", true); Context.P.m.put("car colour", 5); shot("light", 1280, 660);
         base(); drive(46, 12.3); shot("driving", 1280, 660);
+        base(); Fuel.here = false; CarPlay.here = true; shot("yours-night", 1024, 600);
+        base(); Fuel.here = false; CarPlay.here = true; Context.P.m.put("light", true); shot("yours-day", 1024, 600);
         base(); Fuel.here = false; Context.P.m.put("light", true); Context.P.m.put("car shape", 1); Context.P.m.put("car colour", 4); shot("no-fuel-log", 1280, 660);
         base(); cng(6.4); shot("cng", 1280, 660);
         base(); cng(6.4); Fuel.m.put("litres_known", 0); shot("cng-upright", 720, 1280);

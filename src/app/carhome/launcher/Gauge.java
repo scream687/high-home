@@ -4,7 +4,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -12,7 +11,7 @@ import android.graphics.Typeface;
 import android.view.View;
 import android.view.animation.PathInterpolator;
 
-/** Dotted fuel meter with the car inside. When driving, the car slides up and the speed takes its place. */
+/** A sports car's dial with the car inside: speed, or fuel with Fuel log. When driving, the car slides up and the speed takes its place. */
 final class Gauge extends View {
     private static final float CX = 220, CY = 262, START = 158, SWEEP = 224;
     private final Palette p;
@@ -21,9 +20,11 @@ final class Gauge extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path hole = new Path();
     private final Typeface figures, words;
-    /** The dots change rarely, so they are drawn once and kept. */
+    /** The dial changes rarely, so it is drawn once and kept. */
     private Bitmap dots;
     private double share = -1;
+    /** The highest speed on the scale. */
+    private int top;
     private boolean low, driving, letters;
     private String speed = "", unit = "";
     private boolean over;
@@ -41,10 +42,11 @@ final class Gauge extends View {
         hole.addCircle(CX, CY, 149, Path.Direction.CW);
     }
 
-    /** letters: show E and F. Without Fuel log the dots follow the speed instead. */
-    void level(double share, boolean low, boolean letters) {
-        if (share == this.share && low == this.low && letters == this.letters && dots != null) return;
+    /** letters: show E and F. Without Fuel log the band follows the speed instead, on a scale up to top. */
+    void level(double share, boolean low, boolean letters, int top) {
+        if (top == this.top && share == this.share && low == this.low && letters == this.letters && dots != null) return;
         this.letters = letters;
+        this.top = top;
         this.share = share;
         this.low = low;
         if (dots == null) dots = Bitmap.createBitmap(Math.max(1, Math.round(440 * scale)), Math.max(1, Math.round(370 * scale)), Bitmap.Config.ARGB_8888); else dots.eraseColor(0);
@@ -52,21 +54,36 @@ final class Gauge extends View {
         c.scale(scale, scale);
         Paint k = new Paint(Paint.ANTI_ALIAS_FLAG);
         k.setStyle(Paint.Style.STROKE);
-        k.setStrokeWidth(4.8f);
-        for (int row = 0; row < 5; row++) {
-            float r = 192 - row * 9, step = (float) Math.toRadians(SWEEP / Logic.DOTS) * r;
-            RectF box = new RectF(CX - r, CY - r, CX + r, CY + r);
-            k.setPathEffect(new DashPathEffect(new float[] {4.8f, step - 4.8f}, 0));
-            Path all = new Path();
-            all.addArc(box, START, SWEEP + 275 / r);
-            k.setColor(p.dot);
-            c.drawPath(all, k);
-            int lit = Logic.lit(Double.isNaN(share) ? 0 : share, row);
-            if (lit == 0) continue;
+        // A solid band for the value, with a scale inside it.
+        k.setStrokeWidth(12);
+        RectF box = new RectF(CX - 192, CY - 192, CX + 192, CY + 192);
+        Path all = new Path();
+        all.addArc(box, START, SWEEP);
+        k.setColor(p.raised);
+        c.drawPath(all, k);
+        if (share > 0) {
             Path on = new Path();
-            on.addArc(box, START, lit == Logic.DOTS ? SWEEP + 275 / r : (lit - 1) * (SWEEP / Logic.DOTS) + 320 / r);
+            on.addArc(box, START, (float) (SWEEP * Math.min(1, share)));
             k.setColor(low ? p.lowDots() : p.lit);
             c.drawPath(on, k);
+        }
+        int steps = letters ? 8 : top / 20;
+        Paint n = new Paint(Paint.ANTI_ALIAS_FLAG);
+        n.setTypeface(figures);
+        n.setTextSize(20);
+        n.setTextAlign(Paint.Align.CENTER);
+        n.setColor(p.soft);
+        for (int t = 0; t <= steps * 4; t++) {
+            boolean big = t % 4 == 0;
+            double a = Math.toRadians(START + SWEEP * t / (steps * 4f));
+            float x = (float) Math.cos(a), y = (float) Math.sin(a), in = big ? 166 : 174;
+            k.setStrokeWidth(big ? 4 : 2);
+            k.setColor(big ? p.ink : p.dot);
+            Path tick = new Path();
+            tick.moveTo(CX + x * 181, CY + y * 181);
+            tick.lineTo(CX + x * in, CY + y * in);
+            c.drawPath(tick, k);
+            if (big && !letters) c.drawText(String.valueOf(t * 5), CX + x * 146, CY + y * 146 + 7, n);
         }
         invalidate();
         if (!letters) return;
@@ -115,11 +132,11 @@ final class Gauge extends View {
             paint.setColor(over ? p.over : p.ink);
             paint.setAlpha(alpha);
             paint.setTypeface(figures);
-            paint.setTextSize(138);
-            c.drawText(speed, CX, 240 + y, paint);
+            paint.setTextSize(112);
+            c.drawText(speed, CX, 256 + y, paint);
             paint.setTypeface(words);
             paint.setTextSize(24);
-            c.drawText(unit, CX, 296 + y, paint);
+            c.drawText(unit, CX, 300 + y, paint);
         }
         paint.setAlpha(255);
         c.restore();

@@ -30,9 +30,9 @@ final class CarArt {
     static File file(Context c) { return new File(c.getFilesDir(), "car.png"); }
 
     static CarArt chosen(Context c) {
-        int shape = Store.prefs(c).getInt("car shape", 0);
+        int shape = Store.prefs(c).getInt("car shape", 2);
         Bitmap own = shape < 0 ? BitmapFactory.decodeFile(file(c).getPath()) : null;
-        return new CarArt(Math.max(0, shape), Store.prefs(c).getInt("car colour", 1), own);
+        return new CarArt(Math.max(0, shape), Store.prefs(c).getInt("car colour", 4), own);
     }
 
     private void shapes() {

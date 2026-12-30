@@ -106,21 +106,9 @@ final class Apps {
         return chosen != null && installed(c, chosen) ? chosen : anyMap(c);
     }
 
-    /**
-     * A known maps app, or null to let Android choose. With Open Headunit on the display Android may not, because that
-     * answers for places too but only opens itself: then it is the driver's usual one, else any, else null for none.
-     */
+    /** A known maps app, or null to let Android choose. */
     static String anyMap(Context c) {
         for (String m : MAPS) if (installed(c, m)) return m;
-        if (!installed(c, Auto.APP)) return null;
-        PackageManager pm = c.getPackageManager();
-        List<ResolveInfo> can = new ArrayList<>(pm.queryIntentActivities(place(""), PackageManager.MATCH_DEFAULT_ONLY));
-        ResolveInfo usual = pm.resolveActivity(place(""), PackageManager.MATCH_DEFAULT_ONLY);
-        if (usual != null) can.add(0, usual); // Without a usual one this is Android's own chooser, which has no icon.
-        for (ResolveInfo r : can) {
-            String pkg = r.activityInfo.packageName;
-            if (!pkg.equals(Auto.APP) && installed(c, pkg)) return pkg;
-        }
         return null;
     }
 

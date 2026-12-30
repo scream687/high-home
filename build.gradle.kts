@@ -5,11 +5,11 @@ android {
     namespace = "app.carhome.launcher"
     compileSdk = 36
     defaultConfig {
-        applicationId = "carhome.launcher"
+        applicationId = "carhome.custom"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 1
+        versionName = "1.0.0"
     }
     sourceSets.getByName("main") {
         manifest.srcFile("AndroidManifest.xml")

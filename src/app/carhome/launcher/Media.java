@@ -85,7 +85,7 @@ final class Media {
         return s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING);
     }
 
-    /** The phone in Android Auto was the last one playing. */
+    /** The phone in CarPlay was the last one playing. */
     private boolean phoneLast;
 
     /** The newest app playing; else the one used last, even if paused; else a connected phone; else null. */
@@ -96,8 +96,8 @@ final class Media {
             if (playing(m)) {
                 if (m.getSessionToken().equals(newest)) return remember(m);
                 if (first == null) first = m;
-            } else if (m.getPackageName().equals(Auto.APP)) {
-                if (Auto.live || phoneLast) phone = m; // It also has a player while it waits for a phone.
+            } else if (m.getPackageName().equals(CarPlay.APP)) {
+                if (phoneLast) phone = m; // It also has a player while it waits for a phone.
             } else if (paused == null && m.getPackageName().equals(last) && title(m) != null) {
                 paused = m;
             }
@@ -105,9 +105,9 @@ final class Media {
         return first != null ? remember(first) : phone != null && (phoneLast || paused == null) ? phone : paused;
     }
 
-    /** The phone only until Car Home closes: without it, Open Headunit has nothing to play. */
+    /** The phone only until Car Home closes: without it, DiPlay has nothing to play. */
     private MediaController remember(MediaController m) {
-        phoneLast = m.getPackageName().equals(Auto.APP);
+        phoneLast = m.getPackageName().equals(CarPlay.APP);
         if (!phoneLast && !m.getPackageName().equals(lastApp())) Store.prefs(c).edit().putString("player", m.getPackageName()).apply();
         return m;
     }
@@ -137,7 +137,7 @@ final class Media {
         MediaController.TransportControls t = m.getTransportControls();
         if (key == KeyEvent.KEYCODE_MEDIA_NEXT) { if (can(m, PlaybackState.ACTION_SKIP_TO_NEXT)) t.skipToNext(); }
         else if (key == KeyEvent.KEYCODE_MEDIA_PREVIOUS) { if (can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS)) t.skipToPrevious(); }
-        else if (m.getPackageName().equals(Auto.APP)) { // It often doesn't know whether the phone is playing. The phone does.
+        else if (m.getPackageName().equals(CarPlay.APP)) { // It may not doesn't know whether the phone is playing. The phone does.
             m.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
             m.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
         } else if (playing(m)) t.pause();

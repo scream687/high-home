@@ -69,8 +69,7 @@ public class HomeActivity extends Activity {
     private final TextView[] stat = new TextView[3], statText = new TextView[3], rowTitle = new TextView[2], rowText = new TextView[2];
     private final ImageView[] rowIcon = new ImageView[2];
     private ImageView prev, play, next, wxIcon, muteIcon, appsIcon;
-    private TextView appsText, autoText, autoValue, updateValue;
-    private String autoName;
+    private TextView appsText, carPlayText, carPlayValue;
     private int wxTop;
     private View aqiStripe, wxPanel, weatherTile, muteTile;
     private FrameLayout sheet;
@@ -91,14 +90,13 @@ public class HomeActivity extends Activity {
         bold = font("barlow_semibold.ttf", "sans-serif-medium");
         medium = font("barlow_medium.ttf", "sans-serif-medium");
         figures = font("barlow_semicondensed.ttf", "sans-serif-condensed");
-        Logic.units = Store.prefs(this).getInt("units", Logic.unitsFor(Locale.getDefault().getCountry()));
+        Logic.units = Store.prefs(this).getInt("units", Logic.METRIC);
         Logic.h24 = android.text.format.DateFormat.is24HourFormat(this);
         media = new Media(this, this::showMedia);
         fuel = Fuel.saved(this);
         fuelLog = Fuel.installed(this);
         weather = Weather.saved(this);
         DriveService.log(this);
-        Auto.listen(this);
         frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.BLACK);
         // Newer Android draws apps behind its own bars; keep clear of them.
@@ -124,7 +122,7 @@ public class HomeActivity extends Activity {
         if (!Store.prefs(this).getBoolean("set up", false)) openSettings();
         else if ("All apps".equals(open)) openApps();
         else if ("Settings".equals(open)) openSettings();
-        else if (Auto.NAME.equals(open)) openAuto();
+        else if (CarPlay.NAME.equals(open)) openCarPlay();
         // Asked once, and never on the move. After that it is a line in Settings.
         if (offer == null && !Store.prefs(this).getBoolean("home asked", false) && DriveService.trip.mode != Logic.Trip.DRIVE && !Home.on(this)) offerHome();
     }
@@ -143,17 +141,17 @@ public class HomeActivity extends Activity {
         media.start();
         boolean had = fuelLog;
         fuelLog = Fuel.installed(this);
-        boolean other = had != fuelLog || autoText != null && !autoName.equals(Auto.name(this)); // An app came or went.
+        boolean other = had != fuelLog; // An app came or went.
         if (root != null && (other || "Settings".equals(sheetName))) {
             boolean settings = "Settings".equals(sheetName);
             if (other) { build(); fitTag(); }
             if (settings) openSettings();
         }
         if (offer != null && Home.on(this)) closeOffer();
-        Auto.onChange = this::showAuto;
-        if (Auto.NAME.equals(sheetName)) openAuto();
-        showAuto();
-        Auto.check(this);
+        CarPlay.onChange = this::showCarPlay;
+        if (CarPlay.NAME.equals(sheetName)) openCarPlay();
+        showCarPlay();
+        if (CarPlay.startNow(this)) go(CarPlay.open(this));
         if (fuelLog && SystemClock.elapsedRealtime() > fuelRead) readFuel();
         if (!fuelLog) DriveService.log(this).forgetBefore(Store.now() - 40 * 86400000L);
         main.removeCallbacks(everySecond);
@@ -162,7 +160,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onPause() {
         visible = false;
-        DriveService.onChange = Auto.onChange = null;
+        DriveService.onChange = CarPlay.onChange = null;
         main.removeCallbacks(everySecond);
         media.stop();
         super.onPause();
@@ -173,7 +171,6 @@ public class HomeActivity extends Activity {
     @Override protected void onDestroy() {
         if (muted) muted(false);
         getSystemService(AudioManager.class).abandonAudioFocus(focus);
-        Auto.stop(this);
         background.shutdown();
         super.onDestroy();
     }
@@ -199,7 +196,7 @@ public class HomeActivity extends Activity {
             if (root == null) return;
             if (wantLight() != p.light) rebuild();
             showCar();
-            if (Install.percent >= 0 || Auto.NAME.equals(sheetName) || "Settings".equals(sheetName)) showAuto();
+            if (Install.percent >= 0 || CarPlay.NAME.equals(sheetName) || "Settings".equals(sheetName)) showCarPlay();
             long t = SystemClock.elapsedRealtime();
             if (t > nextWeather && !fetching) fetchWeather();
         }
@@ -282,7 +279,7 @@ public class HomeActivity extends Activity {
         FrameLayout f = new FrameLayout(this);
         GradientDrawable g = new GradientDrawable();
         g.setColor(p.panel);
-        g.setCornerRadius(px(14));
+        g.setCornerRadius(px(12));
         f.setBackground(g);
         f.setClipToOutline(true);
         return put(in, f, x, y, w, h);
@@ -318,6 +315,16 @@ public class HomeActivity extends Activity {
         return put(in, b, x, y, w, h);
     }
 
+    /** A raised shape behind an icon, so it reads as a button. */
+    private void chip(ViewGroup in, int x, int y, int size, int radius) {
+        View v = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(p.raised);
+        g.setCornerRadius(px(radius));
+        v.setBackground(g);
+        put(in, v, x, y, size, size);
+    }
+
     private void line(ViewGroup in, int x, int y, int w, int h) {
         View v = new View(this);
         v.setBackgroundColor(p.line);
@@ -335,7 +342,7 @@ public class HomeActivity extends Activity {
         Object size = root.getTag();
         build();
         root.setTag(size);
-        if ("Settings".equals(open)) openSettings(); else if ("All apps".equals(open)) openApps(); else if (Auto.NAME.equals(open)) openAuto();
+        if ("Settings".equals(open)) openSettings(); else if ("All apps".equals(open)) openApps(); else if (CarPlay.NAME.equals(open)) openCarPlay();
     }
 
     private void build() {
@@ -360,6 +367,7 @@ public class HomeActivity extends Activity {
         range = text(level, "", 0, 16, w, 84, 72, figures, p.ink, Gravity.CENTER);
         rangeText = text(level, "", 0, 100, w, 29, 24, medium, p.ink, Gravity.CENTER);
         line(car, 20, base, w - 40, 2);
+        put(car, new View(this), w / 2 - 36, base - 1, 72, 4).setBackgroundColor(p.lit);
         for (int i = 0; i < 3; i++) {
             int x = 20 + i * (w - 40) / 3, sw = (w - 40) / 3;
             stat[i] = text(car, "", x, base + 20, sw, 42, 36, figures, p.ink, Gravity.CENTER);
@@ -372,22 +380,19 @@ public class HomeActivity extends Activity {
         h = grid.at[Logic.MAP][3] - 96;
         FrameLayout go = panel(Logic.MAP);
         String maps = Apps.maps(this), mapsName = maps == null ? "your maps app" : Apps.name(this, maps);
-        autoText = null;
-        if (Auto.on(this)) { // Two equal buttons.
-            half(go, 0, "Map", mapsName, R.drawable.ic_maps, this::openMaps);
-            line(go, w / 2 - 1, 0, 2, h);
-            autoText = half(go, 1, autoName = Auto.name(this), "", R.drawable.ic_auto, this::tapAuto);
-            ((View) autoText.getParent()).setOnLongClickListener(v -> { openAuto(); return true; });
-        } else {
-            FrameLayout map = button(go, "Open " + mapsName, 0, 0, w, h, this::openMaps);
-            text(map, "Map", 28, h / 2 - 61, w - 170, 88, 68, figures, p.ink, Gravity.START);
-            text(map, "Open " + mapsName, 28, h / 2 + 23, w - 150, 28, 23, medium, p.soft, Gravity.START);
-            icon(map, R.drawable.ic_maps, w - 112, h / 2 - 42, 84, p.accent);
-        }
-        line(go, 0, h, w, 2);
-        line(go, w / 2 - 1, h, 2, 96);
-        place(go, "Work", 0, h + 2, w / 2 - 1, 94);
-        place(go, "Home", w / 2 + 1, h + 2, w - w / 2 - 1, 94);
+        put(go, new View(this), 0, 0, w, h).setBackgroundColor(p.hero);
+        FrameLayout hero = button(go, CarPlay.NAME, 0, 0, w, h, this::tapCarPlay);
+        hero.setOnLongClickListener(v -> { openCarPlay(); return true; });
+        text(hero, CarPlay.NAME, 28, h / 2 - 57, w - 160, 74, 60, figures, p.onAccent, Gravity.START);
+        carPlayText = text(hero, "", 28, h / 2 + 23, w - 150, 28, 23, medium, p.onAccent, Gravity.START);
+        icon(hero, R.drawable.ic_carplay, w - 116, h / 2 - 44, 88, p.onAccent);
+        int third = w / 3;
+        FrameLayout map = button(go, "Open " + mapsName, 0, h, third, 96, this::openMaps);
+        text(map, "Map", 0, 0, third, 96, 30, bold, p.ink, Gravity.CENTER);
+        line(go, third - 1, h + 20, 2, 56);
+        place(go, "Work", third + 1, h, third - 1, 96);
+        line(go, 2 * third, h + 20, 2, 56);
+        place(go, "Home", 2 * third + 2, h, w - 2 * third - 2, 96);
 
         // Air and weather.
         w = grid.at[Logic.AIR][2];
@@ -427,7 +432,10 @@ public class HomeActivity extends Activity {
         song = text(now, "", 24, 14, w - 48, 36, 28, bold, p.ink, Gravity.START);
         songState = text(now, "", 24, 50, w - 48, 28, 21, medium, p.soft, Gravity.START);
         prev = icon(button(music, "Previous song", 0, 96, side, bh, () -> key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)), R.drawable.ic_prev, (side - 52) / 2, bh / 2 - 26, 52, p.accent);
-        play = icon(button(music, "Play or pause", side, 96, centre, bh, () -> key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)), R.drawable.ic_play, (centre - 92) / 2, bh / 2 - 46, 92, p.accent);
+        FrameLayout toggle = button(music, "Play or pause", side, 96, centre, bh, () -> key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        int disc = Math.min(116, Math.min(centre, bh) - 8);
+        chip(toggle, (centre - disc) / 2, (bh - disc) / 2, disc, disc / 2);
+        play = icon(toggle, R.drawable.ic_play, (centre - 68) / 2, bh / 2 - 34, 68, p.accent);
         next = icon(button(music, "Next song", side + centre, 96, side, bh, () -> key(KeyEvent.KEYCODE_MEDIA_NEXT)), R.drawable.ic_next, (side - 52) / 2, bh / 2 - 26, 52, p.accent);
 
         w = grid.at[Logic.MUTE][2];
@@ -456,24 +464,16 @@ public class HomeActivity extends Activity {
         showWeather();
         showMedia();
         showMute();
-        showAuto();
-    }
-
-    /** Half of the space Map has when it is alone. Returns the lower line. */
-    private TextView half(ViewGroup in, int n, String name, String sub, int icon, Runnable tap) {
-        int w = grid.at[Logic.MAP][2] / 2, h = grid.at[Logic.MAP][3] - 96, y = (h - 126) / 2;
-        FrameLayout b = button(in, name, n * w, 0, w, h, tap);
-        icon(b, icon, (w - 58) / 2, y, 58, p.accent);
-        text(b, name, 4, y + 64, w - 8, 34, 28, bold, p.ink, Gravity.CENTER);
-        return text(b, sub, 4, y + 99, w - 8, 27, 21, medium, p.soft, Gravity.CENTER);
+        showCarPlay();
     }
 
     private ImageView shortcut(ViewGroup in, int n, String name, int icon, Runnable tap) {
         int[] a = grid.at[Logic.APPS];
-        int w = a[2] / 3, h = a[3] / 2, x = n % 3 * w, y = n / 3 * h, t = (h - 78) / 2;
+        int w = a[2] / 3, h = a[3] / 2, x = n % 3 * w, y = n / 3 * h, t = (h - 94) / 2;
         FrameLayout b = button(in, name, x, y, w, h, tap);
-        ImageView i = icon(b, icon, (w - 46) / 2, t, 46, p.accent);
-        TextView label = text(b, name, 2, t + 51, w - 4, 26, 20, bold, p.ink, Gravity.CENTER);
+        chip(b, (w - 64) / 2, t, 64, 12);
+        ImageView i = icon(b, icon, (w - 40) / 2, t + 12, 40, p.ink);
+        TextView label = text(b, name, 2, t + 68, w - 4, 26, 20, bold, p.ink, Gravity.CENTER);
         if (n == 5) { appsIcon = i; appsText = label; }
         return i;
     }
@@ -531,7 +531,7 @@ public class HomeActivity extends Activity {
             boolean known = !Double.isNaN(litres);
             double km = known ? litres * kmpl : 0;
             boolean low = known && (kmpl > 0 ? km < 60 : litres < (cng ? 2 : 5));
-            gauge.level(known ? Math.round(litres / fuel.tank() * 200) / 200.0 : 0, low, true);
+            gauge.level(known ? Math.round(litres / fuel.tank() * 200) / 200.0 : 0, low, true, 0);
             set(range, !known ? "--" : kmpl > 0 ? Math.round(Logic.dist(km)) + " " + Logic.distUnit() : Math.round(Logic.volume(litres, cng)) + " " + Logic.volumeUnit(cng));
             range.setTextColor(low ? p.warn : p.ink);
             set(rangeText, !known ? "Tap to add a refuel" : low ? (cng ? "Low CNG" : "Low fuel") + ", tap to find a station" : (fuel.num("litres_known") == 0 ? "or more of " : "of ") + (cng ? "CNG left" : "fuel left"));
@@ -546,7 +546,8 @@ public class HomeActivity extends Activity {
             }
         } else {
             // Without Fuel log: a clock, the distance driven, and dots that follow the speed.
-            gauge.level(drive && v > 0 ? Math.round(v / (Logic.units == Logic.METRIC ? 160 : 100) * Logic.DOTS) / (double) Logic.DOTS : 0, over, false);
+            int top = Logic.units == Logic.METRIC ? 180 : 120;
+            gauge.level(drive && v > 0 ? Math.min(1, Math.round(v) / (double) top) : 0, over, false, top);
             range.setTextColor(p.ink);
             boolean set = Store.clockSet(this);
             java.time.ZonedDateTime now = java.time.Instant.ofEpochMilli(Store.now()).atZone(java.time.ZoneId.systemDefault());
@@ -677,62 +678,61 @@ public class HomeActivity extends Activity {
         tint(muteIcon, ink);
     }
 
-    // ---- Android Auto, with the separate app Open Headunit or another one the display has ----
-    private void showAuto() {
-        boolean ours = Auto.app(this).equals(Auto.APP);
+    // ---- CarPlay, with the separate app DiPlay or another one the display has ----
+    private void showCarPlay() {
         if (visible && Install.message != null) { Toast.makeText(this, Install.message, Toast.LENGTH_LONG).show(); Install.message = null; }
         if (visible && Install.question != null) {
             // Not while Android installs it, because a second yes would break that. An older question must close first, or Android shows that one again.
             if (!Install.running(this, Install.asksFor) && go(Install.question.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))) Install.asked = SystemClock.elapsedRealtime();
             Install.question = null;
-        } else if (visible && Auto.waiting && Auto.on(this) && ours) { Auto.waiting = false; go(Auto.screen()); }
-        if (autoValue != null && Auto.NAME.equals(sheetName)) set(autoValue, autoValue());
-        if (updateValue != null && "Settings".equals(sheetName)) set(updateValue, updateValue());
-        if (autoText != null) set(autoText, ours && Install.percent(Auto.APP) >= 0 ? "Loading " + Install.percent + "%" : Auto.open(this) == null ? Install.running(this, Auto.APP) ? "Installing" : "Tap to set up" : ours && Auto.live ? "Phone connected" : "Tap to open");
+        }
+        if (carPlayValue != null && CarPlay.NAME.equals(sheetName)) set(carPlayValue, carPlayValue());
+        if (carPlayText == null) return;
+        boolean loading = CarPlay.app(this).equals(CarPlay.APP) && Install.percent(CarPlay.APP) >= 0;
+        set(carPlayText, loading ? "Loading " + Install.percent + "%" : CarPlay.open(this) != null ? "Tap to open" : Install.running(this, CarPlay.APP) ? "Installing" : "Tap to set up");
     }
 
-    private void tapAuto() {
-        Intent i = Auto.open(this);
-        if (Auto.live && Auto.app(this).equals(Auto.APP) && go(Auto.screen()) || i != null && go(i)) { if (muted) say("The sound is still muted"); } else openAuto();
+    private void tapCarPlay() {
+        Intent i = CarPlay.open(this);
+        if (i == null || !go(i)) openCarPlay(); else if (muted) say("The sound is still muted");
     }
 
-    private String autoValue() {
-        return Install.percent(Auto.APP) >= 0 ? Install.percent + "%" : !Apps.installed(this, Auto.APP) ? Install.running(this, Auto.APP) ? "Installing" : "Install" : Auto.app(this).equals(Auto.APP) ? "Open" : "Use this";
+    private String carPlayValue() {
+        return Install.percent(CarPlay.APP) >= 0 ? Install.percent + "%" : !Apps.installed(this, CarPlay.APP) ? Install.running(this, CarPlay.APP) ? "Installing" : "Install" : CarPlay.app(this).equals(CarPlay.APP) ? "Open" : "Use this";
     }
 
-    private String updateValue() {
-        int n = Install.percent(getPackageName());
-        return n == 0 ? "Checking" : n > 0 ? n + "%" : Install.running(this, getPackageName()) ? "Installing" : Install.newest ? "Up to date" : "Update";
-    }
-
-    private void openAuto() {
-        FrameLayout s = openSheet(Auto.NAME);
-        boolean ours = Auto.app(this).equals(Auto.APP);
+    private void openCarPlay() {
+        FrameLayout s = openSheet(CarPlay.NAME);
+        boolean ours = CarPlay.app(this).equals(CarPlay.APP);
         settingY = 98;
-        autoValue = setting(s, "Open Headunit", "Free app by Andr\u00e9 Rinas, 23 MB from GitHub", autoValue(), () -> {
-            if (Install.percent(Auto.APP) >= 0) return;
-            if (!Apps.installed(this, Auto.APP)) { useForAuto(Auto.APP); Install.start(this, Auto.APP); }
-            else if (ours) tapAuto();
-            else useForAuto(Auto.APP);
+        carPlayValue = setting(s, "DiPlay", "CarPlay without a dongle, 20 MB from GitHub", carPlayValue(), () -> {
+            if (Install.percent(CarPlay.APP) >= 0) return;
+            if (!Apps.installed(this, CarPlay.APP)) { useForCarPlay(CarPlay.APP); Install.start(this); }
+            else if (ours) tapCarPlay();
+            else useForCarPlay(CarPlay.APP);
         });
-        setting(s, "Use another app", "If this display has one, such as ZLink or AutoKit", ours ? "Choose" : Auto.name(this), () -> openPicker("Choose an app", a -> useForAuto(Apps.pkg(a.id).equals(Auto.APP) ? Auto.APP : a.id)));
-        setting(s, "Button next to Map", "Hold it to come back to this page", Auto.on(this) ? "On" : "Off", () -> autoButton(!Auto.on(this)));
-        setting(s, "How to connect", "See " + Auto.HELP, "Open", () -> { if (!go(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://" + Auto.HELP)))) say("On your phone, open " + Auto.HELP); });
+        setting(s, "Use another app", "For a dongle, such as AutoKit or ZLink", ours ? "Choose" : CarPlay.name(this), () -> openPicker("Choose an app", a -> useForCarPlay(Apps.pkg(a.id).equals(CarPlay.APP) ? CarPlay.APP : a.id)));
+        setting(s, "Open when the car starts", "Goes straight to CarPlay", CarPlay.atStart(this) ? "On" : "Off", () -> { CarPlay.atStart(this, !CarPlay.atStart(this)); openCarPlay(); });
+        setting(s, "How to connect", "Wireless, or by cable", "Read", this::openCarPlayHelp);
     }
 
-    private void useForAuto(String app) {
-        Store.prefs(this).edit().putString("auto app", app).apply();
-        autoButton(true);
+    private void openCarPlayHelp() {
+        words(openSheet("Connect an iPhone"),
+            "1. While parked, switch off the iPhone's own hotspot. Keep its Wi-Fi and Bluetooth on.",
+            "2. In this display's Android settings, switch Bluetooth on. Pair the iPhone.",
+            "3. Open DiPlay and allow what it asks for.",
+            "4. In DiPlay's Settings, Connection, choose Wi-Fi Direct. Then tap Connect phone.",
+            "5. If that fails, choose the car hotspot there, or use a USB data cable.",
+            "If Android's Bluetooth switch turns itself off, wireless can't work with DiPlay on this display. A cable or a dongle still can.");
     }
 
-    private void autoButton(boolean on) {
-        Store.prefs(this).edit().putBoolean("auto", on).apply();
+    private void useForCarPlay(String app) {
+        Store.prefs(this).edit().putString("carplay app", app).apply();
         build();
         fitTag();
-        openAuto();
+        openCarPlay();
     }
 
-    // ---- Music and sound ----
     private void openPlayer() {
         if (!media.allowed) {
             allowSongs();
@@ -743,7 +743,6 @@ public class HomeActivity extends Activity {
     }
 
     private void openApp(String pkg) {
-        if (pkg.equals(Auto.APP) && Auto.live && go(Auto.screen())) return;
         if (pkg.isEmpty()) { openButton(Apps.MUSIC, "Music"); return; }
         if (pkg.equals("com.android.bluetooth")) { openButton(Apps.BLUETOOTH, "Bluetooth"); return; }
         Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
@@ -797,7 +796,7 @@ public class HomeActivity extends Activity {
 
     private void openMaps() {
         String m = Apps.maps(this);
-        Intent i = m != null ? getPackageManager().getLaunchIntentForPackage(m) : Apps.installed(this, Auto.APP) ? null : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0"));
+        Intent i = m != null ? getPackageManager().getLaunchIntentForPackage(m) : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0"));
         if (i == null || !go(i)) say("Install a maps app first, such as Google Maps");
     }
 
@@ -819,12 +818,9 @@ public class HomeActivity extends Activity {
 
     private void nearby(String what) { map(Apps.search(this, what), what); }
 
-    /** If the chosen app can't show places, any other maps app may, but not Open Headunit, which would only open itself. */
+    /** If the chosen app can't show places, any other maps app may. */
     private void map(Intent i, String to) {
-        boolean ohu = Apps.installed(this, Auto.APP);
-        String other = ohu ? Apps.anyMap(this) : null;
-        boolean none = ohu && other == null;
-        if (none && Apps.maps(this) == null || (Auto.APP.equals(i.getPackage()) || !go(i)) && (none || !go(Apps.place(to).setPackage(other)))) say("Install a maps app first, such as Google Maps");
+        if (!go(i) && !go(Apps.place(to))) say("Install a maps app first, such as Google Maps");
     }
 
     /** Work and Home: directions to a place saved here, or to the one saved in the maps app. Hold to change. */
@@ -966,9 +962,9 @@ public class HomeActivity extends Activity {
         setting(list, "Song names", "Needs notification access. No notification is read", media.allowed ? "On" : "Allow", this::allowSongs);
         boolean isHome = Home.on(this);
         setting(list, "Home screen", "Open Car Home when the display starts", isHome ? "On" : "Choose", () -> { if (!isHome) offerHome(); else if (!Home.page(this)) say(NO_PAGE); });
-        setting(list, Auto.NAME, "Maps, music and calls from an Android phone", Auto.on(this) ? "On" : "Set up", this::openAuto);
-        int shape = Store.prefs(this).getInt("car shape", 0);
-        setting(list, "Your car", "Shape and colour, or your own picture", shape < 0 ? "Your picture" : CarArt.COLOUR[Store.prefs(this).getInt("car colour", 1)] + " " + CarArt.SHAPE[shape].toLowerCase(Locale.ROOT).replace("suv", "SUV"), this::openCar);
+        setting(list, CarPlay.NAME, "Maps, music and calls from your iPhone", CarPlay.open(this) != null ? "Ready" : "Set up", this::openCarPlay);
+        int shape = Store.prefs(this).getInt("car shape", 2);
+        setting(list, "Your car", "Shape and colour, or your own picture", shape < 0 ? "Your picture" : CarArt.COLOUR[Store.prefs(this).getInt("car colour", 4)] + " " + CarArt.SHAPE[shape].toLowerCase(Locale.ROOT).replace("suv", "SUV"), this::openCar);
         setting(list, "Units", "Fuel log itself always uses km, litres and kg", Logic.UNITS[Logic.units], () -> {
             Logic.units = (Logic.units + 1) % Logic.UNITS.length;
             Store.prefs(this).edit().putInt("units", Logic.units).remove("limit").apply();
@@ -990,7 +986,6 @@ public class HomeActivity extends Activity {
             openSettings();
         }));
         setting(list, "Welcome voice", "Plays once when the car starts", new String[] {"Off", "Spoken", "Your recording"}[Welcome.choice(this)], this::openVoice);
-        updateValue = setting(list, "Update Car Home", "Version " + Install.version(this) + ". Gets the newest from GitHub", updateValue(), () -> Install.start(this, getPackageName()));
         setting(list, "About and privacy", "What leaves this display, and credits", "Open", this::openAbout);
         list.setMinimumHeight(px(settingY));
         put(s, scroll, 0, 98, grid.at[Logic.SHEET][2], grid.at[Logic.SHEET][3] - 98);
@@ -1019,7 +1014,7 @@ public class HomeActivity extends Activity {
     }
 
     private void openCar() {
-        int w = grid.at[Logic.SHEET][2], h = grid.at[Logic.SHEET][3], shape = Store.prefs(this).getInt("car shape", 0), colour = Store.prefs(this).getInt("car colour", 1), third = w / 3;
+        int w = grid.at[Logic.SHEET][2], h = grid.at[Logic.SHEET][3], shape = Store.prefs(this).getInt("car shape", 2), colour = Store.prefs(this).getInt("car colour", 4), third = w / 3;
         boolean own = shape < 0;
         FrameLayout s = openSheet("Your car");
         for (int i = 0; i < 3; i++) {
@@ -1075,19 +1070,19 @@ public class HomeActivity extends Activity {
     }
 
     private void openAbout() {
-        FrameLayout s = openSheet("About and privacy");
-        int w = grid.at[Logic.SHEET][2];
-        String[] lines = {
-            "Car Home has no account, no ads and no tracking. Your trips, places and settings stay on this display.",
-            "For weather, your position to about 1 km goes to Open-Meteo.com.",
+        words(openSheet("About and privacy"),
+            "No account, no ads and no tracking. Your trips, places and settings stay on this display.",
+            "For weather, your position to about 1 km goes to Open-Meteo.com (data licence CC BY 4.0).",
             "Work, Home and nearby places open in your maps app, which then knows where you go.",
-            "Only Update and Install contact GitHub, when you tap them.",
-            "Notification access is used only to see which song is playing.",
-            "Weather and air quality data by Open-Meteo.com, licence CC BY 4.0.",
+            "Only Install contacts GitHub, when you tap it. Notification access only shows the song.",
             "Speed comes from GPS. Trust your car's own speedometer.",
-            "Open Headunit, by Andr\u00e9 Rinas (AGPL-3.0), shows Android Auto. Google made or approved neither app.",
-        };
-        TextView t = text(s, TextUtils.join("\n\n", lines), 32, 120, w - 64, grid.at[Logic.SHEET][3] - 140, 23, medium, p.ink, Gravity.START);
+            "Based on Car Home 1.3.0 by Tanmay Pandey, MIT licence. This is a changed, personal copy.",
+            "DiPlay (GPL-3.0) is a separate, unofficial app. Apple made or approved neither.");
+    }
+
+    /** A page of text. */
+    private void words(FrameLayout s, String... lines) {
+        TextView t = text(s, TextUtils.join("\n\n", lines), 32, 112, grid.at[Logic.SHEET][2] - 64, grid.at[Logic.SHEET][3] - 124, 22, medium, p.ink, Gravity.START);
         t.setSingleLine(false);
         t.setGravity(Gravity.TOP | Gravity.START);
     }
@@ -1114,7 +1109,7 @@ public class HomeActivity extends Activity {
             main.post(() -> {
                 if (root == null) build(); // Android closed the app while the file was being chosen.
                 if (!ok) say(what == PICTURE ? "Couldn't open that picture" : "Couldn't use that file. Choose a sound under 5 MB");
-                else if (what == PICTURE) saveCar(-1, Store.prefs(this).getInt("car colour", 1));
+                else if (what == PICTURE) saveCar(-1, Store.prefs(this).getInt("car colour", 4));
                 else voice(Welcome.OWN);
             });
         });
@@ -1164,7 +1159,7 @@ public class HomeActivity extends Activity {
         FrameLayout s = openSheet("All apps");
         int w = grid.at[Logic.SHEET][2];
         toggle(s, w - 550, () -> showHidden ? "Hide extras" : "Show hidden", () -> { showHidden = !showHidden; loadApps(s); });
-        toggle(s, w - 326, () -> "Settings", () -> { Install.newest = false; openSettings(); });
+        toggle(s, w - 326, () -> "Settings", this::openSettings);
         loadApps(s);
     }
 
