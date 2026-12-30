@@ -6,7 +6,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
-import android.content.res.AssetManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -17,11 +16,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -141,7 +136,7 @@ public final class Ears extends Service {
 
     private String words(int mine, List<String> sentences, Messenger to) {
         try {
-            if (model == null) { LibVosk.setLogLevel(LogLevel.WARNINGS); model = new Model(unpack(this).getPath()); }
+            if (model == null) { LibVosk.setLogLevel(LogLevel.WARNINGS); model = new Model(Voice.folder(this).getPath()); }
             return mine == turn ? hear(mine, sentences, to) : "";
         } catch (IOException | JSONException | RuntimeException | UnsatisfiedLinkError e) {
             android.util.Log.w("CarHome", "Voice", e);
@@ -186,26 +181,5 @@ public final class Ears extends Service {
         double sum = 0;
         for (int i = 0; i + 1 < n; i += 2) { int s = (short) (b[i] & 0xff | b[i + 1] << 8); sum += s * s; }
         return (float) Math.min(1, Math.sqrt(sum / Math.max(1, n / 2)) / 5000);
-    }
-
-    /** The recogniser needs real files, so they are copied out of the app once. */
-    private static File unpack(Context c) throws IOException {
-        File to = new File(c.getFilesDir(), "voice-en-in-0.4");
-        if (to.isDirectory()) return to;
-        File part = new File(c.getFilesDir(), "voice-part");
-        copy(c.getAssets(), "voice", part);
-        if (!part.renameTo(to)) throw new IOException("Couldn't keep the voice files");
-        return to;
-    }
-
-    private static void copy(AssetManager from, String path, File to) throws IOException {
-        String[] in = from.list(path);
-        if (in != null && in.length > 0) {
-            if (!to.isDirectory() && !to.mkdirs()) throw new IOException("No room");
-            for (String s : in) copy(from, path + "/" + s, new File(to, s));
-            return;
-        }
-        byte[] b = new byte[65536];
-        try (InputStream i = from.open(path); OutputStream o = new FileOutputStream(to)) { for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n); }
     }
 }

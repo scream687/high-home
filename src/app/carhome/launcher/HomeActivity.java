@@ -823,6 +823,7 @@ set(source, muted ? app + ", muted" : app);
     private void tapAsk() {
         if (Ears.on) { Ears.stop(); quiet(IDLE); return; }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MIC); return; }
+        if (!Voice.ready(this)) { getVoice(); return; }
         if (speech == null) speech = new android.speech.tts.TextToSpeech(getApplicationContext(), ok -> { if (ok == 0 && speech != null) speaks = speech.setLanguage(new Locale("en", "IN")) >= 0; });
         else speech.stop();
         if (!muted) getSystemService(AudioManager.class).requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT); // Music waits meanwhile.
@@ -841,6 +842,22 @@ set(source, muted ? app + ", muted" : app);
                     if (words == null) answer("I can't use the microphone"); else if (words.isEmpty()) answer("Didn't catch that, try again"); else obey(Orders.read(words, names));
                 }
             }); else quiet(IDLE); });
+        });
+    }
+
+    private boolean voiceOffered;
+
+    /** The first tap says what it costs, as it may use the phone's data. The second fetches it. */
+    private void getVoice() {
+        if (Voice.percent >= 0) return;
+        if (!voiceOffered) {
+            voiceOffered = true;
+            say("Voice control needs one 38 MB download. Tap the microphone again to get it");
+            return;
+        }
+        Voice.get(this, () -> {
+            set(askText, Voice.percent >= 0 ? "Loading " + Voice.percent + "%" : IDLE);
+            if (Voice.percent < 0 && visible) say(Voice.ready(this) ? "Voice control is ready. Tap the microphone and speak" : "Couldn't download it. Check the internet, the date and the free space");
         });
     }
 
@@ -926,7 +943,7 @@ set(source, muted ? app + ", muted" : app);
             "\u201cOpen CarPlay\u201d, \u201cOpen radio\u201d, or open and any app\u2019s name",
             "\u201cHow is the weather?\u201d, \u201cWhat time is it?\u201d, \u201cHow far have I driven?\u201d",
             "\u201cDark mode\u201d, \u201cLight mode\u201d, \u201cSettings\u201d, \u201cCancel\u201d",
-            "It works without internet, in English. Your voice never leaves this display.");
+            "After one 38 MB download it works without internet, in English. Your voice never leaves this display.");
     }
 
     // ---- CarPlay, with the separate app DiPlay or another one the display has ----
@@ -1404,7 +1421,7 @@ set(source, muted ? app + ", muted" : app);
             "No account, no ads and no tracking. Your trips, places and settings stay on this display.",
             "For weather, your position to about 1 km goes to Open-Meteo.com (data licence CC BY 4.0).",
             "Work, Home and nearby places open in your maps app, which then knows where you go.",
-            "Only Install contacts GitHub, when you tap it. Notification access only shows the song.",
+            "Install and the voice download only start when you tap. Notification access only shows the song.",
             "Speed comes from GPS. Trust your car's own speedometer.",
             "Based on Car Home 1.3.0 by Tanmay Pandey, MIT licence. This is a changed, personal copy.",
             "Exter photo: Connect2Sam, Wikimedia Commons, CC BY 3.0. Cut out, painted white and the plate blanked.",
