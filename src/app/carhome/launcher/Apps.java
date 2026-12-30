@@ -113,6 +113,7 @@ final class Apps {
             if (a.hidden && !withHidden) continue;
             Object[] k = KNOWN.get(r.activityInfo.packageName);
             a.name = k != null ? (String) k[0] : r.loadLabel(pm).toString();
+            if (a.name.trim().isEmpty()) a.name = r.activityInfo.packageName; // Some apps have no name, and the grid needs a first letter.
             a.icon = sign(a.name, r.activityInfo.packageName);
             out.add(a);
         }
