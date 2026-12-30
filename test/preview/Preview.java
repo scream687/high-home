@@ -139,7 +139,7 @@ public class Preview {
             turn(a, z[0], z[1]);
             Logic.Grid g = new Logic.Grid(z[0], z[1]);
             View mute = find(a.content, "Mute");
-            if (mute == null || Math.abs(mute.w - 96 * g.scale) > 2) { bad = true; System.out.println("Not laid out again at " + z[0] + "x" + z[1]); }
+            if (mute == null || Math.abs(mute.w - 114 * g.scale) > 2) { bad = true; System.out.println("Not laid out again at " + z[0] + "x" + z[1]); }
         }
     }
 

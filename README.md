@@ -10,3 +10,10 @@ CarPlay itself is a separate app, [DiPlay](https://github.com/shihabal3amri/DiPl
 - The car photo (`res/drawable-nodpi/exter.webp`) is by Connect2Sam, Wikimedia Commons, CC BY 3.0: cut out, painted white, plate blanked.
 - `./preview.sh` draws every screen at 15 display sizes and checks that all words fit.
 - `./test.sh` checks the rules.
+
+## Look and voice (3.0.0)
+
+- Letters: Inter (OFL). Signs: Framework7 Icons (MIT). Apple's own font and symbols are not used, as their licence covers Apple devices only.
+- Glass: the still scene is blurred once in memory (`Glass.java`). Nothing is blurred while drawing.
+- Voice: Vosk 0.3.75 with `vosk-model-small-en-in-0.4`, and JNA 5.18.1 (all Apache 2.0). Offline, only after a tap, in its own process that ends 45 seconds after use (`Ears.java`). What can be said is in `Orders.java`.
+- Licence texts are in `licences/`.

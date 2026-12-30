@@ -188,4 +188,19 @@ public class LogicTest {
         assertFalse("older", Logic.newer("1.0.1", "1.1.0"));
         assertFalse("older", Logic.newer("1.9", "2.0"));
     }
+
+    @Test public void understandsWhatTheDriverSays() {
+        java.util.List<String> apps = java.util.Arrays.asList("Music", "Radio", "Spotify", "\u0917\u093e\u0928\u093e");
+        String[][] all = {{"take me home", "home"}, {"take me home please", "home"}, {"please take me to the office", "work"}, {"take me to work", "work"}, {"find a petrol pump", "fuel"}, {"open car play", "carplay"},
+            {"play some music", "play"}, {"unmute", "unmute"}, {"mute", "mute"}, {"next song", "next"}, {"open spotify", "open:Spotify"}, {"open radio [unk]", "open:Radio"},
+            {"navigate to home town cafe", "go:home town cafe"}, {"take me to india gate", "go:india gate"}, {"start the parking timer", "timer"}, {"stop the parking timer", "timer off"}, {"Will it rain?", "weather"}, {"I like bananas", "unknown"}, {"", "unknown"}, {null, "unknown"}};
+        for (String[] one : all) assertEquals(one[0], one[1], Orders.read(one[0], apps).toString());
+        assertTrue(Orders.needsPlace("take me to [unk]"));
+        assertTrue("no place yet", Orders.needsPlace("navigate to"));
+        assertFalse(Orders.needsPlace("take me home"));
+        assertFalse(Orders.needsPlace("open radio"));
+        java.util.List<String> heard = Orders.sentences(apps);
+        assertTrue(heard.contains("open spotify") && heard.contains("[unk]"));
+        for (String s : heard) assertTrue(s, s.equals("[unk]") || s.matches("[a-z ]+")); // The recogniser knows only these letters.
+    }
 }

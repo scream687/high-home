@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only while you speak to it, after a tap. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -36,6 +39,7 @@
             </intent-filter>
         </activity>
         <!-- Follows speed and distance while a map or a video is in front. -->
+        <service android:name="app.carhome.launcher.Ears" android:process=":voice" android:exported="false" />
         <service android:name=".DriveService" android:exported="false" android:foregroundServiceType="location" />
         <receiver android:name=".Install$Answer" android:exported="false" />
         <!-- Android shows what is playing only to apps with notification access. No notification is ever read. -->

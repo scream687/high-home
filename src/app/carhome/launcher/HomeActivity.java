@@ -52,23 +52,31 @@ import java.util.concurrent.Executors;
 
 /** The home screen. All positions are in the units of {@link Logic.Grid}, which fits them to any display. */
 public class HomeActivity extends Activity {
-    private static final int LOCATION = 1, PICTURE = 2, SOUND = 3, HOME = 4;
+    private static final int LOCATION = 1, PICTURE = 2, SOUND = 3, HOME = 4, MIC = 5;
     private static final String NO_PAGE = "Press the home button and choose Car Home CarPlay";
     private static final int[] LIMITS = {0, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130};
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService background = Executors.newSingleThreadExecutor();
+    /** Its own thread: a weak connection can wait for minutes, and apps and voice must not wait with it. */
+    private final ExecutorService online = Executors.newSingleThreadExecutor();
     private Palette p;
     private Typeface figures, bold, medium, light;
     /** Fills the window; root is drawn again inside it whenever the size changes. */
-    private FrameLayout frame;
+    private FrameLayout frame, dock;
     private FrameLayout root;
     private Logic.Grid grid = new Logic.Grid(1280, 660);
     private TextView clock, date, more, song, songState, aqi, wxTitle, wxText;
     /** The speed on the left, and the distance or fuel range on the right. */
     private final TextView[] label = new TextView[2], number = new TextView[2], unit = new TextView[2], rowTitle = new TextView[2];
-    private int numberSize;
+    /** The scene behind the glass, and the voice control. */
+    private android.graphics.Bitmap frost;
+    private TextView askText;
+    private View orb;
+    private android.speech.tts.TextToSpeech speech;
+    private boolean speaks;
     private final ImageView[] rowIcon = new ImageView[2];
+    private TextView muteText;
     private ImageView prev, play, next, wxIcon, muteIcon, appsIcon;
     private TextView carPlayText, carPlayValue;
     private View aqiTile, wxPanel, weatherTile;
@@ -87,10 +95,10 @@ public class HomeActivity extends Activity {
     // ---- Life ----
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        bold = font("barlow_semibold.ttf", "sans-serif-medium");
-        medium = font("barlow_medium.ttf", "sans-serif-medium");
-        figures = font("barlow_semicondensed.ttf", "sans-serif-condensed");
-        light = Typeface.create("sans-serif-light", Typeface.NORMAL);
+        bold = font("inter_semibold.ttf", "sans-serif-medium");
+        medium = font("inter_medium.ttf", "sans-serif-medium");
+        figures = bold;
+        light = font("inter_light.ttf", "sans-serif-light");
         Logic.units = Store.prefs(this).getInt("units", Logic.METRIC);
         Logic.h24 = android.text.format.DateFormat.is24HourFormat(this);
         media = new Media(this, this::showMedia);
@@ -171,6 +179,7 @@ public class HomeActivity extends Activity {
         main.removeCallbacks(everySecond);
         media.stop();
         super.onPause();
+        if (Ears.on) { Ears.stop(); quiet(IDLE); }
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeSheet(); }
@@ -179,10 +188,13 @@ public class HomeActivity extends Activity {
         if (muted) muted(false);
         getSystemService(AudioManager.class).abandonAudioFocus(focus);
         background.shutdown();
+        online.shutdownNow();
+        if (speech != null) { speech.shutdown(); speech = null; }
         super.onDestroy();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == MIC) { if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) tapAsk(); else answer("Allow the microphone first"); return; }
         DriveService.start(this);
         // An answer this quick means Android showed nothing, because it was refused for good. Only the system's own page can allow it now.
         if (SystemClock.elapsedRealtime() - asked < 500 && !located() && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
@@ -230,7 +242,7 @@ public class HomeActivity extends Activity {
         double[] at = place();
         if (at == null) { nextWeather = SystemClock.elapsedRealtime() + 10000; showWeather(); return; }
         fetching = true;
-        background.execute(() -> {
+        online.execute(() -> {
             Weather w = Weather.fetch(getApplicationContext(), at[0], at[1]);
             main.post(() -> {
                 fetching = false;
@@ -280,15 +292,37 @@ public class HomeActivity extends Activity {
         return v;
     }
 
-    private FrameLayout panel(ViewGroup in, int x, int y, int w, int h) {
+    private FrameLayout panel(ViewGroup in, int x, int y, int w, int h) { return glass(in, x, y, w, h, 30, p.panel); }
+
+    /** A piece of glass with a bright edge. x and y are places on the screen, so what is behind it fits. */
+    private FrameLayout glass(ViewGroup in, int x, int y, int w, int h, int radius, int tint) {
         FrameLayout f = new FrameLayout(this);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(p.panel);
-        g.setCornerRadius(px(12));
+        GradientDrawable g = new GradientDrawable(), edge = new GradientDrawable();
+        g.setColor(tint);
+        g.setCornerRadius(px(radius));
         f.setBackground(g);
         f.setClipToOutline(true);
+        put(f, new Glass(this, frost, tint, px(x), px(y), px(grid.w), px(grid.h)), 0, 0, w, h);
+        edge.setCornerRadius(px(radius));
+        edge.setStroke(Math.max(1, px(2)), p.edge);
+        View rim = new View(this);
+        rim.setBackground(edge);
+        put(f, rim, 0, 0, w, h);
         return put(in, f, x, y, w, h);
     }
+
+    /** An app icon: a coloured rounded square with a white sign. */
+    private FrameLayout tile(ViewGroup in, int x, int y, int size, int colour, int sign) {
+        FrameLayout f = new FrameLayout(this);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {colour, shade(colour)});
+        g.setCornerRadius(px(size * .235f));
+        f.setBackground(g);
+        f.setClipToOutline(true);
+        icon(f, sign, Math.round(size * .22f), Math.round(size * .22f), Math.round(size * .56f), Color.WHITE);
+        return put(in, f, x, y, size, size);
+    }
+
+    private static int shade(int c) { return 0xFF000000 | (c >> 16 & 255) * 7 / 10 << 16 | (c >> 8 & 255) * 7 / 10 << 8 | (c & 255) * 7 / 10; }
 
     private TextView text(ViewGroup in, String s, int x, int y, int w, int h, int size, Typeface face, int colour, int gravity) {
         TextView t = new TextView(this);
@@ -297,6 +331,7 @@ public class HomeActivity extends Activity {
         t.setTypeface(face);
         t.setTextColor(colour);
         t.setIncludeFontPadding(false);
+        t.setLetterSpacing(size > 60 ? -.035f : size > 30 ? -.02f : 0);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setGravity(gravity | Gravity.CENTER_VERTICAL);
@@ -350,86 +385,97 @@ public class HomeActivity extends Activity {
         frame.setBackgroundColor(p.light ? Color.BLACK : p.bg);
 
         // One still picture behind everything, and the car on it. Nothing here moves, so a slow display has little to draw.
-        int w = grid.w, h = grid.h, left = 124, side = 148, middle = w - left - side;
-        picture(root, p.light ? R.drawable.scene_day : R.drawable.scene_night, 0, 0, w, h, ImageView.ScaleType.FIT_XY);
-        int base = h - 306, tall = Math.min(base - 76, Math.round(middle * .53f * .672f)), wide = Math.round(tall / .672f), cx = left + middle / 2;
-        car(root, Store.prefs(this).getInt("car shape", CarArt.PHOTO), Store.prefs(this).getInt("car colour", 0), cx - wide / 2, base - tall, wide, tall);
-        button(root, "Choose your car", cx - wide / 2, Math.max(140, base - tall), wide, Math.min(tall, base - 140), this::openCar);
+        int w = grid.w, h = grid.h, gap = 12, left = 124, side = 300, cards = 188;
+        boolean tall = w - left - 350 - 270 - 3 * gap < 320; // No room for the song beside the other two cards.
+        int by = h - gap - cards - (tall ? cards + gap : 0), ay = by - 88, mid = (left + w - side - gap) / 2;
+        int shape = Store.prefs(this).getInt("car shape", CarArt.PHOTO), high = Math.min(ay - 104, Math.round((w - left - side - 60) * .56f)), wide = Math.round(high / .73f), cx = mid - wide / 2, cy = ay - 2 - high;
+        int scene = p.light ? R.drawable.scene_day : R.drawable.scene_night;
+        frost = Glass.frost(getResources(), scene, shape == CarArt.PHOTO ? R.drawable.exter : 0, cx / (float) w, cy / (float) h, wide / (float) w, high / (float) h);
+        picture(root, scene, 0, 0, w, h, ImageView.ScaleType.FIT_XY);
+        car(root, shape, Store.prefs(this).getInt("car colour", 0), cx, cy, wide, high);
+        button(root, "Choose your car", cx, Math.max(140, cy), wide, high - Math.max(0, 140 - cy), this::openCar);
 
-        // The narrow row of apps on the left.
-        rail(0, CarPlay.NAME, R.drawable.ic_carplay, this::tapCarPlay).setOnLongClickListener(v -> { openCarPlay(); return true; });
-        appButton(1, Apps.MUSIC, "Music", R.drawable.ic_music);
-        appButton(2, Apps.VIDEOS, "Videos", R.drawable.ic_video);
-        appButton(3, Apps.THIRD, fuelLog ? "Fuel log" : "Radio", fuelLog ? R.drawable.ic_pump : R.drawable.ic_radio);
-        appButton(4, Apps.BLUETOOTH, "Bluetooth", R.drawable.ic_phone);
-        rail(5, "Map", R.drawable.ic_maps, this::openMaps);
-        appsIcon = (ImageView) rail(6, "All apps", R.drawable.ic_apps, () -> { if (sheet != null) closeSheet(); else openApps(); }).getChildAt(0);
+        // The dock.
+        dock = glass(root, gap, gap, 100, h - 2 * gap, 34, p.glass);
+        rail(0, CarPlay.NAME, R.drawable.ic_carplay, 0xFF1F7A4D, this::tapCarPlay).setOnLongClickListener(v -> { openCarPlay(); return true; });
+        appButton(1, Apps.BLUETOOTH, "Phone", R.drawable.ic_phone, 0xFF28B14C);
+        appButton(2, Apps.MUSIC, "Music", R.drawable.ic_music, 0xFFF5344B);
+        rail(3, "Map", R.drawable.ic_maps, 0xFF1E86F0, this::openMaps);
+        appButton(4, Apps.THIRD, fuelLog ? "Fuel log" : "Radio", fuelLog ? R.drawable.ic_pump : R.drawable.ic_radio, 0xFFEB7A12);
+        appButton(5, Apps.VIDEOS, "Videos", R.drawable.ic_video, 0xFF16A3B5);
+        appsIcon = (ImageView) ((ViewGroup) rail(6, "All apps", R.drawable.ic_apps, 0xFF7C858E, () -> { if (sheet != null) closeSheet(); else openApps(); }).getChildAt(0)).getChildAt(0);
 
-        // The title: the time and the date.
-        clock = text(root, "", left + 16, 20, 330, 84, 76, light, p.ink, Gravity.START);
-        date = text(root, "", left + 18, 104, 340, 30, 24, medium, p.soft, Gravity.START);
+        clock = text(root, "", left + 16, 14, 300, 84, 80, light, p.ink, Gravity.START);
+        date = text(root, "", left + 20, 98, 340, 30, 23, medium, p.soft, Gravity.START);
 
-        // Top right: light or dark, sound, and the air quality in its own colour.
-        icon(button(root, p.light ? "Dark" : "Light", w - 312, 12, 96, 96, () -> {
-            Store.prefs(this).edit().putBoolean("light", !p.light).apply();
-            rebuild();
-        }), p.light ? R.drawable.ic_moon : R.drawable.ic_sun, 28, 28, 40, p.ink);
-        muteIcon = icon(button(root, "Mute", w - 212, 12, 96, 96, this::mute), R.drawable.ic_sound, 26, 26, 44, p.ink);
-        FrameLayout air = button(root, "Air quality", w - 108, 16, 88, 88, this::openWeather);
-        aqiTile = put(air, new View(this), 0, 0, 88, 88);
-        aqi = text(air, "", 0, 12, 88, 42, 38, figures, p.ink, Gravity.CENTER);
-        text(air, "AQI", 0, 54, 88, 24, 19, bold, p.ink, Gravity.CENTER);
+        // Top right: the weather, and the air quality in its own colour.
+        int rx = w - gap - side;
+        FrameLayout sky = glass(root, rx, gap, side, 100, 30, p.glass);
+        wxPanel = put(sky, new View(this), 0, 0, side, 100);
+        weatherTile = button(sky, "Weather", 0, 0, side, 100, this::openWeather);
+        wxIcon = icon((ViewGroup) weatherTile, R.drawable.ic_cloud, 18, 27, 46, p.ink);
+        wxTitle = text((ViewGroup) weatherTile, "", 78, 12, 216, 48, 42, medium, p.ink, Gravity.START);
+        wxText = text((ViewGroup) weatherTile, "", 78, 60, 140, 28, 20, medium, p.soft, Gravity.START);
+        FrameLayout air = button(sky, "Air quality", side - 82, 16, 68, 68, this::openWeather);
+        aqiTile = put(air, new View(this), 0, 0, 68, 68);
+        aqi = text(air, "", 0, 8, 68, 32, 28, bold, p.ink, Gravity.CENTER);
+        text(air, "AQI", 0, 40, 68, 20, 16, bold, p.ink, Gravity.CENTER);
 
-        // Down the right: places.
-        int step = Math.min(116, (h - 130 - 116) / 4), py = 130 + (h - 130 - 116 - 4 * step) / 2;
-        place("Home", R.drawable.ic_pin, w - side, py, side, step);
-        place("Work", R.drawable.ic_pin, w - side, py + step, side, step);
+        // Six round-cornered keys, as in a phone's control centre.
+        int key = 114, kx = w - gap - 2 * key - gap, ky = gap + 100 + gap, kh = Math.min(114, (by - ky - 3 * gap) / 3);
+        place("Home", R.drawable.ic_home, kx, ky, key, kh);
+        place("Work", R.drawable.ic_work, kx + key + gap, ky, key, kh);
         for (int i = 0; i < 2; i++) {
             int n = i;
-            FrameLayout b = button(root, "", w - side, py + (2 + i) * step, side, step, () -> tapRow(n));
-            rowIcon[i] = icon(b, R.drawable.ic_pump, (side - 40) / 2, step / 2 - 40, 40, p.ink);
-            rowTitle[i] = text(b, "", 2, step / 2 + 6, side - 4, 26, 19, medium, p.soft, Gravity.CENTER);
+            FrameLayout b = button(glass(root, kx + i * (key + gap), ky + kh + gap, key, kh, 28, p.glass), "", 0, 0, key, kh, () -> tapRow(n));
+            rowIcon[i] = icon(b, R.drawable.ic_pump, (key - 38) / 2, kh / 2 - 37, 38, p.ink);
+            rowTitle[i] = text(b, "", 3, kh / 2 + 8, key - 6, 24, 17, medium, p.ink, Gravity.CENTER);
         }
+        FrameLayout look = button(glass(root, kx, ky + 2 * (kh + gap), key, kh, 28, p.glass), p.light ? "Dark" : "Light", 0, 0, key, kh, () -> {
+            Store.prefs(this).edit().putBoolean("light", !p.light).apply();
+            rebuild();
+        });
+        icon(look, p.light ? R.drawable.ic_moon : R.drawable.ic_sun, (key - 38) / 2, kh / 2 - 37, 38, p.ink);
+        text(look, p.light ? "Dark" : "Light", 3, kh / 2 + 8, key - 6, 24, 17, medium, p.ink, Gravity.CENTER);
+        FrameLayout sound = button(glass(root, kx + key + gap, ky + 2 * (kh + gap), key, kh, 28, p.glass), "Mute", 0, 0, key, kh, this::mute);
+        muteIcon = icon(sound, R.drawable.ic_sound, (key - 38) / 2, kh / 2 - 37, 38, p.ink);
+        muteText = text(sound, "", 3, kh / 2 + 8, key - 6, 24, 17, medium, p.ink, Gravity.CENTER);
 
-        // Two large figures, with CarPlay between them.
-        int third = middle / 3, y = h - 298, box = Math.round(third * .61f);
-        numberSize = Math.min(112, Math.round(third * .34f));
-        for (int i = 0; i < 2; i++) {
-            int x = left + i * 2 * third;
-            label[i] = text(root, "", x, y, third, 30, 23, medium, p.soft, Gravity.CENTER);
-            number[i] = text(root, "", x, y + 34, box, 112, numberSize, light, p.ink, Gravity.END);
-            unit[i] = text(root, "", x + box + 6, y + 34 + 56 + numberSize / 2 - 50, third - box - 6, 40, Math.min(32, third / 9), medium, p.ink, Gravity.START);
-        }
-        more = text(root, "", left + 2 * third - 40, y + 148, third + 40, 28, 21, medium, p.soft, Gravity.CENTER);
-        button(root, "Figures", left + 2 * third, y, third, 176, () -> { if (!fuelLog) openCar(); else if (fuel.has("litres_left")) nearby(fuel.cng() ? "CNG station" : "fuel station"); else openFuel("refuel"); });
-        FrameLayout go = button(root, "Open CarPlay", left + third + 10, y, third - 20, 176, this::tapCarPlay);
-        go.setOnLongClickListener(v -> { openCarPlay(); return true; });
-        text(go, "iPhone", 0, 0, third - 20, 30, 23, medium, p.soft, Gravity.CENTER);
-        text(go, CarPlay.NAME, 0, 32, third - 20, 44, 34, medium, p.ink, Gravity.CENTER);
-        int pw = Math.min(196, third - 24);
-        View pill = new View(this);
-        GradientDrawable ring = new GradientDrawable();
-        ring.setCornerRadius(px(34));
-        ring.setColor(p.pill);
-        ring.setStroke(Math.max(1, px(2)), p.ink);
-        pill.setBackground(ring);
-        put(go, pill, (third - 20 - pw) / 2, 90, pw, 68);
-        carPlayText = text(go, "", (third - 20 - pw) / 2, 90, pw, 68, 26, medium, p.ink, Gravity.CENTER);
+        // Tap and speak.
+        int aw = Math.min(480, w - left - side - 40);
+        FrameLayout ask = button(glass(root, mid - aw / 2, ay, aw, 76, 38, p.glass), "Tap and speak", 0, 0, aw, 76, this::tapAsk);
+        orb = tile(ask, 10, 10, 56, 0xFF2BA7B8, R.drawable.ic_mic);
+        ((GradientDrawable) orb.getBackground()).setCornerRadius(px(28));
+        askText = text(ask, IDLE, 82, 0, aw - 106, 76, 25, medium, p.ink, Gravity.START);
 
-        // Bottom left: the weather. Bottom right: what is playing.
-        int ww = Math.min(330, (w - left - 276) / 2 - 20);
-        wxPanel = put(root, new View(this), left + 4, h - 108, ww, 96);
-        weatherTile = button(root, "Weather", left + 4, h - 108, ww, 96, this::openWeather);
-        wxIcon = icon((ViewGroup) weatherTile, R.drawable.ic_cloud, 14, 24, 48, p.ink);
-        wxTitle = text((ViewGroup) weatherTile, "", 76, 8, ww - 80, 52, 48, light, p.ink, Gravity.START);
-        wxText = text((ViewGroup) weatherTile, "", 76, 60, ww - 80, 28, 21, medium, p.soft, Gravity.START);
-        int mx = left + ww + 12, keys = w - 8 - 3 * 92;
-        FrameLayout now = button(root, "Open the music app", mx, h - 108, keys - mx - 8, 96, this::openPlayer);
-        song = text(now, "", 0, 14, keys - mx - 12, 36, 27, bold, p.ink, Gravity.END);
-        songState = text(now, "", 0, 52, keys - mx - 12, 28, 21, medium, p.soft, Gravity.END);
-        prev = icon(button(root, "Previous song", keys, h - 108, 92, 96, () -> key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)), R.drawable.ic_prev, 24, 26, 44, p.ink);
-        play = icon(button(root, "Play or pause", keys + 92, h - 108, 92, 96, () -> key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)), R.drawable.ic_play, 16, 18, 60, p.ink);
-        next = icon(button(root, "Next song", keys + 184, h - 108, 92, 96, () -> key(KeyEvent.KEYCODE_MEDIA_NEXT)), R.drawable.ic_next, 24, 26, 44, p.ink);
+        // Three cards along the bottom.
+        int all = w - left - gap, one = tall ? (all - gap) / 2 : 350, two = tall ? one : 270;
+        FrameLayout go = glass(root, left, by, one, cards, 34, p.glass), phone = glass(root, left + one + gap, by, two, cards, 34, p.glass);
+        int half = one / 2 + 14;
+        label[0] = text(go, "", 26, 20, half - 30, 28, 20, medium, p.soft, Gravity.START);
+        number[0] = text(go, "", 24, 46, half - 26, 88, 84, light, p.ink, Gravity.START);
+        unit[0] = text(go, "", 26, 138, half - 30, 28, 21, medium, p.ink, Gravity.START);
+        label[1] = text(go, "", half, 20, one - half - 14, 28, 20, medium, p.soft, Gravity.START);
+        number[1] = text(go, "", half, 58, one - half - 14, 48, 36, medium, p.ink, Gravity.START);
+        more = text(go, "", half, 112, one - half - 14, 54, 19, medium, p.soft, Gravity.START);
+        more.setSingleLine(false);
+        more.setGravity(Gravity.BOTTOM | Gravity.START);
+        button(go, "Figures", 0, 0, one, cards, () -> { if (!fuelLog) openCar(); else if (fuel.has("litres_left")) nearby(fuel.cng() ? "CNG station" : "fuel station"); else openFuel("refuel"); });
+        FrameLayout car = button(phone, "Open CarPlay", 0, 0, two, cards, this::tapCarPlay);
+        car.setOnLongClickListener(v -> { openCarPlay(); return true; });
+        tile(car, 24, 22, 68, 0xFF1F7A4D, R.drawable.ic_carplay);
+        text(car, CarPlay.NAME, 26, 102, two - 40, 38, 30, bold, p.ink, Gravity.START);
+        carPlayText = text(car, "", 26, 140, two - 40, 28, 20, medium, p.soft, Gravity.START);
+
+        int mx = tall ? left : left + one + two + 2 * gap, mw = w - gap - mx, my = tall ? by + cards + gap : by, third = (mw - 40) / 3;
+        FrameLayout music = glass(root, mx, my, mw, cards, 34, p.glass);
+        tile(music, 24, 22, 68, 0xFFF5344B, R.drawable.ic_music);
+        FrameLayout now = button(music, "Open the music app", 0, 0, mw, 102, this::openPlayer);
+        song = text(now, "", 108, 22, mw - 126, 36, 26, bold, p.ink, Gravity.START);
+        songState = text(now, "", 108, 58, mw - 126, 28, 20, medium, p.soft, Gravity.START);
+        prev = icon(button(music, "Previous song", 20, 102, third, 80, () -> key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)), R.drawable.ic_prev, (third - 48) / 2, 14, 48, p.ink);
+        play = icon(button(music, "Play or pause", 20 + third, 102, third, 80, () -> key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)), R.drawable.ic_play, (third - 56) / 2, 10, 56, p.ink);
+        next = icon(button(music, "Next song", 20 + 2 * third, 102, third, 80, () -> key(KeyEvent.KEYCODE_MEDIA_NEXT)), R.drawable.ic_next, (third - 48) / 2, 14, 48, p.ink);
 
         frame.removeAllViews();
         frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -441,10 +487,10 @@ public class HomeActivity extends Activity {
         showCarPlay();
     }
 
-    private FrameLayout rail(int n, String name, int icon, Runnable tap) {
-        int step = (grid.h - 16) / 7;
-        FrameLayout b = button(root, name, 8, 8 + n * step, 108, step, tap);
-        icon(b, icon, 32, (step - 44) / 2, 44, p.ink);
+    private FrameLayout rail(int n, String name, int icon, int colour, Runnable tap) {
+        int step = (grid.h - 40) / 7, size = Math.min(70, step - 14);
+        FrameLayout b = button(dock, name, 0, 8 + n * step, 100, step, tap);
+        tile(b, (100 - size) / 2, (step - size) / 2, size, colour, icon);
         return b;
     }
 
@@ -465,7 +511,7 @@ public class HomeActivity extends Activity {
     }
 
     /** One of the four buttons the driver can point at any app: hold it to change. */
-    private void appButton(int n, int slot, String name, int icon) {
+    private void appButton(int n, int slot, String name, int icon, int colour) {
         String chosen = Store.prefs(this).getString("button " + slot, null), label = name;
         Drawable own = null;
         if (chosen != null && chosen.equals(Apps.button(this, slot))) {
@@ -475,8 +521,8 @@ public class HomeActivity extends Activity {
                 own = a.loadIcon(getPackageManager());
             } catch (PackageManager.NameNotFoundException e) { /* Removed since: the usual app takes over. */ }
         }
-        FrameLayout b = rail(n, label, icon, () -> openButton(slot, name));
-        if (own != null) { ImageView i = (ImageView) b.getChildAt(0); i.setImageTintList(null); i.setImageDrawable(own); }
+        FrameLayout b = rail(n, label, icon, colour, () -> openButton(slot, name));
+        if (own != null) { ImageView i = (ImageView) ((ViewGroup) b.getChildAt(0)).getChildAt(0); i.setImageTintList(null); i.setImageDrawable(own); }
         b.setOnLongClickListener(v -> { chooseButton(slot, name); return true; });
     }
 
@@ -564,11 +610,8 @@ public class HomeActivity extends Activity {
 
     private void figure(int n, String name, String value, String of, boolean warn) {
         set(label[n], name);
-        if (!TextUtils.equals(number[n].getText(), value)) {
-            number[n].setText(value);
-            number[n].setTextSize(TypedValue.COMPLEX_UNIT_PX, px(value.length() > 3 ? numberSize * 3 / (value.length() + (value.contains(".") ? -.4f : 0)) : numberSize));
-        }
-        set(unit[n], of);
+        set(number[n], n == 0 || of.isEmpty() ? value : value + " " + of);
+        if (n == 0) set(unit[0], of);
         label[n].setTextColor(warn ? p.warn : p.soft);
         number[n].setTextColor(warn ? p.warn : p.ink);
     }
@@ -579,7 +622,7 @@ public class HomeActivity extends Activity {
             rowIcon[n].setImageResource(icon);
             ((View) rowTitle[n].getParent()).setContentDescription(title + ", " + sub);
         }
-        rowTitle[n].setTextColor(warn ? p.warn : p.soft);
+        rowTitle[n].setTextColor(warn ? p.warn : p.ink);
         tint(rowIcon[n], warn ? p.warn : p.ink);
     }
 
@@ -605,7 +648,7 @@ public class HomeActivity extends Activity {
         int band = known ? Logic.band(w.aqi, w.india ? Logic.AQI_TOP : Logic.US_TOP) : 0;
         String word = known ? (w.india ? Logic.AQI_WORD : Logic.US_WORD)[band] : "not known";
         GradientDrawable tile = new GradientDrawable();
-        tile.setCornerRadius(px(4));
+        tile.setCornerRadius(px(18));
         tile.setColor(known ? Logic.AQI_COLOUR[band] : p.pill);
         aqiTile.setBackground(tile);
         int on = known && band < 4 ? 0xFF10181B : known ? Color.WHITE : p.ink;
@@ -613,11 +656,12 @@ public class HomeActivity extends Activity {
         set(aqi, known ? String.valueOf(w.aqi) : "--");
         wxPanel.setBackgroundColor(alert ? p.warn : Color.TRANSPARENT);
         boolean small = w == null || alert;
-        ((FrameLayout.LayoutParams) wxTitle.getLayoutParams()).topMargin = px(small ? 20 : 8);
-        wxTitle.getLayoutParams().height = px(small ? 38 : 52);
-        wxTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(small ? 27 : 48));
+        ((FrameLayout.LayoutParams) wxTitle.getLayoutParams()).topMargin = px(small ? 22 : 12);
+        wxTitle.getLayoutParams().height = px(small ? 34 : 48);
+        wxTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(small ? 22 : 42));
         wxTitle.setText(w == null ? "Weather" : alert ? w.sky.alert : Logic.deg(w.temp));
         wxText.setText(w == null ? (fetching ? "Loading" : !located() && !Store.prefs(this).contains("lat") ? "Needs location" : "No internet") : old && !alert ? age / 60000 + " min ago" : w.sky.alert != null && !alert ? "" : w.sky.text);
+        ((View) aqiTile.getParent()).setVisibility(alert ? View.GONE : View.VISIBLE); // The warning needs the room.
         wxTitle.setTextColor(alert ? p.warnInk : p.ink);
         wxText.setTextColor(alert ? p.warnInk : p.soft);
         wxIcon.setImageResource(drawable(w == null ? "offline" : w.sky.icon));
@@ -649,7 +693,120 @@ public class HomeActivity extends Activity {
         if (root == null) return;
         ((View) muteIcon.getParent()).setContentDescription(muted ? "Unmute" : "Mute");
         muteIcon.setImageResource(muted ? R.drawable.ic_muted : R.drawable.ic_sound);
+        set(muteText, muted ? "Muted" : "Sound");
         tint(muteIcon, muted ? p.warn : p.ink);
+    }
+
+    // ---- Voice: tap, speak, done ----
+    private static final String IDLE = "Tap and speak";
+
+    private void tapAsk() {
+        if (Ears.on) { Ears.stop(); quiet(IDLE); return; }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MIC); return; }
+        if (speech == null) speech = new android.speech.tts.TextToSpeech(getApplicationContext(), ok -> { if (ok == 0 && speech != null) speaks = speech.setLanguage(new Locale("en", "IN")) >= 0; });
+        else speech.stop();
+        if (!muted) getSystemService(AudioManager.class).requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT); // Music waits meanwhile.
+        set(askText, "Getting ready");
+        background.execute(() -> {
+            List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList("Music", "Radio", "Videos", "Phone", "Maps"));
+            for (Apps.App a : Apps.list(getApplicationContext(), true)) names.add(a.name);
+            main.post(() -> { if (visible) Ears.listen(this, Orders.sentences(names), new Ears.Heard() {
+                @Override public void hearing(boolean ready, float loud, String words) {
+                    set(askText, words.isEmpty() ? "Listening" : words);
+                    orb.setScaleX(1 + loud * .22f);
+                    orb.setScaleY(1 + loud * .22f);
+                }
+                @Override public void done(String words) {
+                    quiet(IDLE);
+                    if (words == null) answer("I can't use the microphone"); else if (words.isEmpty()) answer("Didn't catch that, try again"); else obey(Orders.read(words, names));
+                }
+            }); else quiet(IDLE); });
+        });
+    }
+
+    private void quiet(String show) {
+        set(askText, show);
+        orb.setScaleX(1);
+        orb.setScaleY(1);
+        if (!muted) getSystemService(AudioManager.class).abandonAudioFocus(focus);
+    }
+
+    /** Shown, and said aloud if the display has a voice. */
+    private void answer(String s) {
+        set(askText, s);
+        main.postDelayed(() -> { if (!Ears.on && TextUtils.equals(askText.getText(), s)) set(askText, IDLE); }, 7000);
+        if (speaks && !muted) speech.speak(s, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "a");
+    }
+
+    private void obey(Orders.Order o) {
+        AudioManager am = getSystemService(AudioManager.class);
+        boolean playing = am.isMusicActive();
+        switch (o.what) {
+            case "play": if (!playing) key(KeyEvent.KEYCODE_MEDIA_PLAY); answer("Playing"); break;
+            case "pause": key(KeyEvent.KEYCODE_MEDIA_PAUSE); answer("Paused"); break;
+            case "next": key(KeyEvent.KEYCODE_MEDIA_NEXT); answer("Next song"); break;
+            case "previous": key(KeyEvent.KEYCODE_MEDIA_PREVIOUS); answer("Previous song"); break;
+            case "mute": if (!muted) mute(); answer("Muted"); break;
+            case "unmute": if (muted) mute(); answer("Sound on"); break;
+            case "louder": case "quieter":
+                for (int i = 0; i < 2; i++) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, o.what.equals("louder") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+                answer(o.what.equals("louder") ? "Louder" : "Quieter"); break;
+            case "carplay": answer("Opening CarPlay"); tapCarPlay(); break;
+            case "home": case "work": {
+                String name = o.what.equals("home") ? "Home" : "Work", to = Store.prefs(this).getString("place " + name, null);
+                if (to == null) { answer("Tell me where " + o.what + " is first"); choosePlace(name); } else { answer("Going to " + o.what); map(Apps.directions(this, to), to); }
+                break;
+            }
+            case "go": answer("Looking for " + o.with); nearby(o.with); break;
+            case "fuel": answer("Finding fuel nearby"); nearby("fuel station"); break;
+            case "parking": answer("Finding parking nearby"); nearby("parking"); break;
+            case "timer": case "timer off": {
+                boolean start = o.what.equals("timer"), on = Store.prefs(this).getLong("parked", 0) != 0;
+                if (!start) Store.prefs(this).edit().remove("parked").apply(); else if (!on) Store.prefs(this).edit().putLong("parked", Store.now()).apply();
+                showCar();
+                answer(start ? on ? "The timer is already on" : "Parking timer started" : "Parking timer stopped"); break;
+            }
+            case "weather": answer(weather == null ? "No weather yet" : wxTitle.getText() + ", " + wxText.getText()); break;
+            case "air": answer(weather == null || weather.aqi <= 0 ? "Air quality isn't known yet" : "Air quality is " + aqi.getText()); break;
+            case "time": answer("It's " + clock.getText()); break;
+            case "speed": answer(DriveService.kmh < 0 ? "No GPS signal yet" : number[0].getText() + " " + Logic.speedUnit()); break;
+            case "trip": answer(number[1].getText() + ", " + label[1].getText().toString().toLowerCase(Locale.ROOT)); break;
+            case "dark": case "light":
+                Store.prefs(this).edit().putBoolean("light", o.what.equals("light")).apply();
+                rebuild();
+                answer(o.what.equals("light") ? "Light mode" : "Dark mode"); break;
+            case "apps": openApps(); break;
+            case "settings": openSettings(); break;
+            case "cancel": if (sheet != null) closeSheet(); break;
+            case "help": openVoiceHelp(); break;
+            case "open": openNamed(o.with); break;
+            default: answer("I can't do that yet. Try \"help\"");
+        }
+    }
+
+    private void openNamed(String name) {
+        answer("Opening " + name);
+        switch (name) {
+            case "Music": openButton(Apps.MUSIC, name); return;
+            case "Radio": openButton(Apps.THIRD, name); return;
+            case "Videos": openButton(Apps.VIDEOS, name); return;
+            case "Phone": openButton(Apps.BLUETOOTH, name); return;
+            case "Maps": openMaps(); return;
+        }
+        background.execute(() -> {
+            for (Apps.App a : Apps.list(getApplicationContext(), true)) if (a.name.equals(name)) { main.post(() -> { if (!go(a.intent())) say("Couldn't open " + name); }); return; }
+        });
+    }
+
+    private void openVoiceHelp() {
+        words(openSheet("What you can say"),
+            "\u201cTake me home\u201d, \u201cTake me to work\u201d, \u201cNavigate to\u201d and a place",
+            "\u201cFind a petrol pump\u201d, \u201cFind parking\u201d, \u201cStart the parking timer\u201d",
+            "\u201cPlay music\u201d, \u201cPause\u201d, \u201cNext song\u201d, \u201cVolume up\u201d, \u201cMute\u201d",
+            "\u201cOpen CarPlay\u201d, \u201cOpen radio\u201d, or open and any app\u2019s name",
+            "\u201cHow is the weather?\u201d, \u201cWhat time is it?\u201d, \u201cHow far have I driven?\u201d",
+            "\u201cDark mode\u201d, \u201cLight mode\u201d, \u201cSettings\u201d, \u201cCancel\u201d",
+            "It works without internet, in English. Your voice never leaves this display.");
     }
 
     // ---- CarPlay, with the separate app DiPlay or another one the display has ----
@@ -663,7 +820,7 @@ public class HomeActivity extends Activity {
         if (carPlayValue != null && CarPlay.NAME.equals(sheetName)) set(carPlayValue, carPlayValue());
         if (carPlayText == null) return;
         boolean loading = CarPlay.app(this).equals(CarPlay.APP) && Install.percent(CarPlay.APP) >= 0;
-        set(carPlayText, loading ? "Loading " + Install.percent + "%" : CarPlay.open(this) != null ? "Open" : Install.running(this, CarPlay.APP) ? "Installing" : "Set up");
+        set(carPlayText, loading ? "Loading " + Install.percent + "%" : CarPlay.open(this) != null ? "Tap to open" : Install.running(this, CarPlay.APP) ? "Installing" : "Tap to set up");
     }
 
     private void tapCarPlay() {
@@ -799,14 +956,14 @@ public class HomeActivity extends Activity {
 
     /** Work and Home: directions to a place saved here, or to the one saved in the maps app. Hold to change. */
     private void place(String name, int icon, int x, int y, int w, int h) {
-        FrameLayout b = button(root, name, x, y, w, h, () -> {
+        FrameLayout b = button(glass(root, x, y, w, h, 28, p.glass), name, 0, 0, w, h, () -> {
             String to = Store.prefs(this).getString("place " + name, null);
             if (to == null) choosePlace(name);
             else map(Apps.directions(this, to), to);
         });
         b.setOnLongClickListener(v -> { choosePlace(name); return true; });
-        icon(b, icon, (w - 40) / 2, h / 2 - 40, 40, p.ink);
-        text(b, name, 0, h / 2 + 6, w, 26, 19, medium, p.soft, Gravity.CENTER);
+        icon(b, icon, (w - 38) / 2, h / 2 - 37, 38, p.ink);
+        text(b, name, 3, h / 2 + 8, w - 6, 24, 17, medium, p.ink, Gravity.CENTER);
     }
 
     private void choosePlace(String name) {
@@ -900,15 +1057,23 @@ public class HomeActivity extends Activity {
         text(card, "It then opens by itself when the display starts.", 40, 104, w - 80, 34, 26, medium, p.soft, Gravity.START);
         text(card, "Your old home screen stays on the display.", 40, 142, w - 80, 34, 26, medium, p.soft, Gravity.START);
         text(card, way == Home.QUESTION ? "Next, tap Car Home CarPlay, then Set as default." : way == Home.LIST ? "Next, tap Car Home CarPlay, then Always." : "Next, choose Car Home CarPlay in the settings.", 40, 196, w - 80, 36, 28, bold, p.accent, Gravity.START);
-        FrameLayout yes = panel(card, 40, 260, 460, 84), no = panel(card, 516, 260, w - 556, 84);
-        ((GradientDrawable) yes.getBackground()).setColor(p.accent);
-        ((GradientDrawable) no.getBackground()).setColor(p.line);
+        FrameLayout yes = solid(card, 40, 260, 460, 84, p.accent), no = solid(card, 516, 260, w - 556, 84, p.line);
         text(button(yes, "Yes, use Car Home", 0, 0, 460, 84, () -> {
             closeOffer();
             asked = SystemClock.elapsedRealtime();
             if (!Home.ask(this, HOME)) say(NO_PAGE);
-        }), "Yes, use Car Home", 0, 0, 460, 84, 32, bold, p.panel, Gravity.CENTER);
+        }), "Yes, use Car Home", 0, 0, 460, 84, 32, bold, p.bg, Gravity.CENTER);
         text(button(no, "Not now", 0, 0, w - 556, 84, () -> { closeOffer(); say("You can change this in Settings"); }), "Not now", 0, 0, w - 556, 84, 32, bold, p.ink, Gravity.CENTER);
+    }
+
+    private FrameLayout solid(ViewGroup in, int x, int y, int w, int h, int colour) {
+        FrameLayout f = new FrameLayout(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(colour);
+        g.setCornerRadius(px(24));
+        f.setBackground(g);
+        f.setClipToOutline(true);
+        return put(in, f, x, y, w, h);
     }
 
     private void closeOffer() {
@@ -959,6 +1124,7 @@ public class HomeActivity extends Activity {
             fitTag();
             openSettings();
         }));
+        setting(list, "Voice control", "Tap the microphone, then speak", "What to say", this::openVoiceHelp);
         setting(list, "Welcome voice", "Plays once when the car starts", new String[] {"Off", "Spoken", "Your recording"}[Welcome.choice(this)], this::openVoice);
         setting(list, "About and privacy", "What leaves this display, and credits", "Open", this::openAbout);
         list.setMinimumHeight(px(settingY));
@@ -1067,6 +1233,7 @@ public class HomeActivity extends Activity {
             "Speed comes from GPS. Trust your car's own speedometer.",
             "Based on Car Home 1.3.0 by Tanmay Pandey, MIT licence. This is a changed, personal copy.",
             "Exter photo: Connect2Sam, Wikimedia Commons, CC BY 3.0. Cut out, painted white and the plate blanked.",
+            "Voice: Vosk, Apache 2.0. Letters: Inter, OFL. Signs: Framework7 Icons, MIT.",
             "DiPlay (GPL-3.0) is a separate, unofficial app. Apple made or approved neither.");
     }
 
@@ -1202,8 +1369,14 @@ public class HomeActivity extends Activity {
                 cell.setLayoutParams(new GridView.LayoutParams(px(cw), px(152)));
                 FrameLayout b = button(cell, a.name, 0, 0, cw, 152, () -> tap.accept(a));
                 if (hold != null) b.setOnLongClickListener(x -> { hold.accept(a); return true; });
-                ImageView i = icon(b, R.drawable.ic_apps, (cw - 64) / 2, 25, 64, p.accent);
-                if (a.own != null) { i.setImageTintList(null); i.setImageDrawable(a.own); } else i.setImageResource(a.icon);
+                FrameLayout t = a.own == null ? tile(b, (cw - 76) / 2, 18, 76, 0xFF5B7C8D, a.icon) : tile(b, (cw - 76) / 2, 18, 76, 0xFFFFFFFF, R.drawable.ic_apps);
+                if (a.own != null) {
+                    ((GradientDrawable) t.getBackground()).setColor(0xFFF4F6F7);
+                    t.removeAllViews();
+                    ImageView i = icon(t, R.drawable.ic_apps, 9, 9, 58, Color.WHITE);
+                    i.setImageTintList(null);
+                    i.setImageDrawable(a.own);
+                }
                 text(b, a.name, 6, 103, cw - 12, 28, 23, bold, a.hidden ? p.soft : p.ink, Gravity.CENTER);
                 if (a.hidden) b.setAlpha(.5f);
                 return cell;

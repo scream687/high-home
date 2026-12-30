@@ -97,7 +97,7 @@ final class Logic {
             scale = Math.max(.1f, Math.max(wide, up));
             w = Math.max(up > wide ? 912 : 1280, (int) (width / scale));
             h = Math.max(up > wide ? 1046 : 660, (int) (height / scale));
-            sheet = up > wide ? new int[] {12, 12, w - 24, h - 24} : new int[] {120, 12, w - 132, h - 24};
+            sheet = up > wide ? new int[] {12, 12, w - 24, h - 24} : new int[] {124, 12, w - 136, h - 24};
         }
     }
 
