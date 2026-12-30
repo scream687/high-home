@@ -71,7 +71,7 @@ public class HomeActivity extends Activity {
     private ImageView prev, play, next, wxIcon, muteIcon, appsIcon;
     private TextView appsText, carPlayText, carPlayValue;
     private int wxTop;
-    private View aqiStripe, wxPanel, weatherTile, muteTile;
+    private View aqiMark, wxPanel, weatherTile, muteTile;
     private FrameLayout sheet;
     private String sheetName;
     /** The question whether Car Home may be the home screen. In front of everything else, and null when it is not asked. */
@@ -357,8 +357,11 @@ public class HomeActivity extends Activity {
         // The car, the meter around it, and three figures.
         int w = grid.at[Logic.CAR][2], h = grid.at[Logic.CAR][3];
         FrameLayout car = panel(Logic.CAR);
-        float g = Math.min(1.7f, Math.min(w / 440f, (h - 258) / 370f));
-        int gw = Math.round(440 * g), gh = Math.round(370 * g), base = h - 128, up = Math.round(338 * g), top = Math.max(0, (base - up - 134) / 2);
+        car.setBackground(null); // The dial stands on the background: it is the cluster, not one more tile.
+        // The dial fills the width. Its own picture has empty space above and beside the band, which may hang over.
+        float g = Math.min(1.8f, Math.min((w - 8) / 398f, (h - 270) / 276f));
+        int gw = Math.round(440 * g), gh = Math.round(370 * g), base = h - 128, tall = Math.round(274 * g);
+        int top = Math.max(0, (base - tall - 134) / 2) - Math.round(64 * g), up = Math.round(338 * g);
         gauge = put(car, new Gauge(this, p, figures, bold, CarArt.chosen(this), g * grid.scale), (w - gw) / 2, top, gw, gh);
         button(car, "Choose your car", 0, 0, w, top + up, this::openCar);
         FrameLayout level = button(car, "Fuel left", 0, top + up, w, 130, () -> {
@@ -367,7 +370,6 @@ public class HomeActivity extends Activity {
         range = text(level, "", 0, 16, w, 84, 72, figures, p.ink, Gravity.CENTER);
         rangeText = text(level, "", 0, 100, w, 29, 24, medium, p.ink, Gravity.CENTER);
         line(car, 20, base, w - 40, 2);
-        put(car, new View(this), w / 2 - 36, base - 1, 72, 4).setBackgroundColor(p.lit);
         for (int i = 0; i < 3; i++) {
             int x = 20 + i * (w - 40) / 3, sw = (w - 40) / 3;
             stat[i] = text(car, "", x, base + 20, sw, 42, 36, figures, p.ink, Gravity.CENTER);
@@ -399,7 +401,9 @@ public class HomeActivity extends Activity {
         h = grid.at[Logic.AIR][3];
         int mid = Math.round(w * .43f), y = (h - 112) / 2;
         FrameLayout air = panel(Logic.AIR);
-        aqiStripe = put(air, new View(this), 0, 0, 12, h);
+        aqiMark = put(air, new View(this), mid - 40, y + 34, 20, 20);
+        aqiMark.setBackground(new GradientDrawable());
+        ((GradientDrawable) aqiMark.getBackground()).setCornerRadius(px(10));
         aqi = text(air, "", 28, y + 15, mid - 30, 56, 56, figures, p.ink, Gravity.START);
         aqiWord = text(air, "", 28, y + 71, mid - 30, 26, 20, medium, p.soft, Gravity.START);
         wxPanel = put(air, new View(this), mid, 0, w - mid, h);
@@ -419,7 +423,7 @@ public class HomeActivity extends Activity {
             FrameLayout r = button(rows, "", 0, i * h, w, h, () -> tapRow(n));
             rowTitle[i] = text(r, "", 28, h / 2 - 34, w - 118, 36, 30, bold, p.ink, Gravity.START);
             rowText[i] = text(r, "", 28, h / 2 + 5, w - 118, 26, 21, medium, p.soft, Gravity.START);
-            rowIcon[i] = icon(r, R.drawable.ic_pump, w - 76, h / 2 - 24, 48, p.accent);
+            rowIcon[i] = icon(r, R.drawable.ic_pump, w - 72, h / 2 - 22, 44, p.ink);
         }
         line(rows, 0, h - 1, w, 2);
 
@@ -435,7 +439,7 @@ public class HomeActivity extends Activity {
         FrameLayout toggle = button(music, "Play or pause", side, 96, centre, bh, () -> key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
         int disc = Math.min(116, Math.min(centre, bh) - 8);
         chip(toggle, (centre - disc) / 2, (bh - disc) / 2, disc, disc / 2);
-        play = icon(toggle, R.drawable.ic_play, (centre - 68) / 2, bh / 2 - 34, 68, p.accent);
+        play = icon(toggle, R.drawable.ic_play, (centre - 68) / 2, bh / 2 - 34, 68, p.ink);
         next = icon(button(music, "Next song", side + centre, 96, side, bh, () -> key(KeyEvent.KEYCODE_MEDIA_NEXT)), R.drawable.ic_next, (side - 52) / 2, bh / 2 - 26, 52, p.accent);
 
         w = grid.at[Logic.MUTE][2];
@@ -619,7 +623,7 @@ public class HomeActivity extends Activity {
         showCar();
     }
 
-    private int drawable(String icon) { return getResources().getIdentifier("ic_" + icon, "drawable", getPackageName()); }
+    private int drawable(String icon) { return getResources().getIdentifier("ic_" + icon, "drawable", R.class.getPackage().getName()); }
 
     private void showWeather() {
         if (root == null) return;
@@ -630,7 +634,7 @@ public class HomeActivity extends Activity {
         boolean known = w != null && w.aqi > 0, alert = w != null && w.sky.alert != null && age < 3600000L, old = w != null && age > 30 * 60000L;
         int band = known ? Logic.band(w.aqi, w.india ? Logic.AQI_TOP : Logic.US_TOP) : 0;
         String word = known ? (w.india ? Logic.AQI_WORD : Logic.US_WORD)[band] : "not known";
-        aqiStripe.setBackgroundColor(known ? Logic.AQI_COLOUR[band] : p.line);
+        ((GradientDrawable) aqiMark.getBackground()).setColor(known ? Logic.AQI_COLOUR[band] : p.line);
         set(aqi, known ? String.valueOf(w.aqi) : "--");
         set(aqiWord, "AQI " + word);
         wxPanel.setBackgroundColor(alert ? p.warn : Color.TRANSPARENT);
@@ -643,7 +647,7 @@ public class HomeActivity extends Activity {
         wxTitle.setTextColor(alert ? p.warnInk : p.ink);
         wxText.setTextColor(alert ? p.warnInk : p.soft);
         wxIcon.setImageResource(drawable(w == null ? "offline" : w.sky.icon));
-        tint(wxIcon, alert ? p.warnInk : p.accent);
+        tint(wxIcon, alert ? p.warnInk : p.ink);
         weatherTile.setContentDescription((known ? "Air quality " + w.aqi + ", " + word : "Air quality not known") + ". " + wxTitle.getText() + ", " + wxText.getText());
     }
 
@@ -663,8 +667,8 @@ public class HomeActivity extends Activity {
             set(songState, (muted ? "Muted in " : on ? "Playing in " : "Paused in ") + app);
         }
         play.setImageResource(on && !muted ? R.drawable.ic_pause : R.drawable.ic_play);
-        tint(prev, !media.allowed || Media.can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS) ? p.accent : p.line);
-        tint(next, !media.allowed || Media.can(m, PlaybackState.ACTION_SKIP_TO_NEXT) ? p.accent : p.line);
+        tint(prev, !media.allowed || Media.can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS) ? p.ink : p.dot);
+        tint(next, !media.allowed || Media.can(m, PlaybackState.ACTION_SKIP_TO_NEXT) ? p.ink : p.dot);
     }
 
     private void showMute() {

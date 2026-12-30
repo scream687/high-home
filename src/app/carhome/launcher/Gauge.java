@@ -59,7 +59,7 @@ final class Gauge extends View {
         RectF box = new RectF(CX - 192, CY - 192, CX + 192, CY + 192);
         Path all = new Path();
         all.addArc(box, START, SWEEP);
-        k.setColor(p.raised);
+        k.setColor(p.light ? 0xFFB4B8BD : p.raised);
         c.drawPath(all, k);
         if (share > 0) {
             Path on = new Path();
@@ -70,7 +70,7 @@ final class Gauge extends View {
         int steps = letters ? 8 : top / 20;
         Paint n = new Paint(Paint.ANTI_ALIAS_FLAG);
         n.setTypeface(figures);
-        n.setTextSize(20);
+        n.setTextSize(22);
         n.setTextAlign(Paint.Align.CENTER);
         n.setColor(p.soft);
         for (int t = 0; t <= steps * 4; t++) {
@@ -78,11 +78,13 @@ final class Gauge extends View {
             double a = Math.toRadians(START + SWEEP * t / (steps * 4f));
             float x = (float) Math.cos(a), y = (float) Math.sin(a), in = big ? 166 : 174;
             k.setStrokeWidth(big ? 4 : 2);
-            k.setColor(big ? p.ink : p.dot);
+            boolean red = !letters && t >= (steps - 2) * 4; // The last 40 on the scale.
+            k.setColor(red ? p.lit : big ? p.ink : p.dot);
             Path tick = new Path();
             tick.moveTo(CX + x * 181, CY + y * 181);
             tick.lineTo(CX + x * in, CY + y * in);
             c.drawPath(tick, k);
+            n.setColor(red ? p.accent : p.soft);
             if (big && !letters) c.drawText(String.valueOf(t * 5), CX + x * 146, CY + y * 146 + 7, n);
         }
         invalidate();
