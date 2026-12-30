@@ -23,7 +23,7 @@ final class Apps {
     private static final String[] MAPS = {GOOGLE_MAPS, "com.google.android.apps.mapslite", "com.waze", "com.mmi.maps", "app.organicmaps", "net.osmand", "net.osmand.plus"};
     private static final String[][] FIRST = {
         {"com.google.android.youtube", "org.schabi.newpipe", "InfinityLoop1309.NewPipeEnhanced", "org.videolan.vlc"},
-        {"com.spotify.music", "com.google.android.apps.youtube.music", "com.jio.media.jiobeats", "com.gaana", "com.metrolist.music", "org.oxycblt.auxio"},
+        {"com.convx.music", "com.spotify.music", "com.google.android.apps.youtube.music", "com.jio.media.jiobeats", "com.gaana", "com.metrolist.music", "org.oxycblt.auxio"},
         {FUEL}, {},
     };
     /** Makers name their own apps differently, but nearly always with one of these words. */
@@ -130,7 +130,7 @@ final class Apps {
         {"carhome.launcher", "Old Car Home", "A second home screen that also runs all the time"},
         {"com.google.android.youtube", "YouTube", "Large, and works in the background"},
         {"com.google.android.apps.maps", "Google Maps", "Not needed when you use maps in CarPlay"},
-        {"com.spotify.music", "Spotify", "Not needed when music comes from the iPhone"},
+        {"com.convx.music", "com.spotify.music", "Spotify", "Not needed when music comes from the iPhone"},
         {"com.apple.android.music", "Apple Music", "Not needed when music comes from the iPhone"},
         {"com.google.android.apps.pdfviewer", "PDF viewer", "Not needed in a car"},
         {"org.fdroid.fdroid", "F-Droid", "An app store that checks for updates"},
