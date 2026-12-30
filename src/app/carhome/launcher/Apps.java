@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,10 +38,51 @@ final class Apps {
         for (Object[] o : k) KNOWN.put((String) o[0], new Object[] {o[1], o[2]});
     }
 
+    /** Words in an app's name or package, and the line sign for it. The first match wins. */
+    private static final Object[][] SIGNS = {
+        {"calcul", R.drawable.ic_l_calculator},
+        {"calendar", R.drawable.ic_l_calendar},
+        {"camera|dvr|dashcam", R.drawable.ic_l_camera},
+        {"clock|alarm|deskclock", R.drawable.ic_l_timer},
+        {"fuel|petrol|pump", R.drawable.ic_pump},
+        {"diplay|carplay|autokit|zlink|android ?auto\\b|tlink", R.drawable.ic_carplay},
+        {"radio|\\bfm\\b", R.drawable.ic_l_radio_l},
+        {"convx|spotify|gaana|saavn|jiobeats|wynk|soundcloud", R.drawable.ic_l_note},
+        {"music|audio ?player|auxio", R.drawable.ic_music},
+        {"equali[sz]er|autoeq|dsp|audiofx", R.drawable.ic_l_eq_l},
+        {"sound|volume|audio", R.drawable.ic_l_sound_l},
+        {"messag|sms|mms|whatsapp|telegram|signal|chat", R.drawable.ic_l_chat},
+        {"mail", R.drawable.ic_l_mail},
+        {"contact|people", R.drawable.ic_l_people},
+        {"bluetooth|btphone", R.drawable.ic_bluetooth},
+        {"phone|dialer|call", R.drawable.ic_o_phone},
+        {"gallery|photo|picture|album|image", R.drawable.ic_l_photo},
+        {"file|folder|explorer|documentsui", R.drawable.ic_l_folder},
+        {"search|quicksearch", R.drawable.ic_l_search},
+        {"weather", R.drawable.ic_l_sky},
+        {"\\bmaps?\\b|navi|waze|osmand|mappls|sygic", R.drawable.ic_o_map},
+        {"video|youtube|netflix|vlc|movie|hotstar|prime|player|newpipe", R.drawable.ic_l_play_l},
+        {"\\btv\\b|cast|mirror", R.drawable.ic_l_tv_l},
+        {"vending|store|market|aurora|f-?droid", R.drawable.ic_l_bag_l},
+        {"browser|chrome|firefox|webview|internet|opera|edge", R.drawable.ic_l_globe_l},
+        {"record|voice|assistant", R.drawable.ic_l_mic_l},
+        {"note|docs|pdf|manual|office", R.drawable.ic_l_note_l},
+        {"download|update|install", R.drawable.ic_l_down},
+        {"wi-?fi|hotspot|network", R.drawable.ic_l_wifi_l},
+        {"theme|wallpaper|launcher|car home", R.drawable.ic_l_paint},
+        {"setting|config|tool", R.drawable.ic_o_gear},
+    };
+
+    /** A thin line sign in the style of the side bar, or 0 when the app is an unknown kind. */
+    static int sign(String name, String pkg) {
+        String s = (name + " " + pkg).toLowerCase(Locale.ROOT);
+        for (Object[] o : SIGNS) if (Pattern.compile((String) o[0]).matcher(s).find()) return (Integer) o[1];
+        return 0;
+    }
+
     static final class App {
         String name, id;
         int icon;
-        Drawable own;
         boolean hidden;
         Intent intent() { return Apps.intent(id); }
     }
@@ -73,7 +113,7 @@ final class Apps {
             if (a.hidden && !withHidden) continue;
             Object[] k = KNOWN.get(r.activityInfo.packageName);
             a.name = k != null ? (String) k[0] : r.loadLabel(pm).toString();
-            if (k != null) a.icon = (Integer) k[1]; else a.own = r.loadIcon(pm);
+            a.icon = sign(a.name, r.activityInfo.packageName);
             out.add(a);
         }
         out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));

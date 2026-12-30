@@ -606,16 +606,15 @@ public class HomeActivity extends Activity {
     /** One of the four buttons the driver can point at any app: hold it to change. */
     private void appButton(int n, int slot, String name, int icon) {
         String chosen = Store.prefs(this).getString("button " + slot, null), label = name;
-        Drawable own = null;
         if (chosen != null && chosen.equals(Apps.button(this, slot))) {
             try {
                 android.content.pm.ActivityInfo a = getPackageManager().getActivityInfo(ComponentName.unflattenFromString(chosen), 0);
                 label = a.loadLabel(getPackageManager()).toString();
-                own = a.loadIcon(getPackageManager());
+                int sign = Apps.sign(label, a.packageName);
+                if (sign != 0) icon = sign;
             } catch (PackageManager.NameNotFoundException e) { /* Removed since: the usual app takes over. */ }
         }
         FrameLayout b = rail(n, label, icon, p.soft, () -> openButton(slot, name));
-        if (own != null) { ImageView i = (ImageView) b.getChildAt(0); i.setImageTintList(null); i.setImageDrawable(own); }
         b.setOnLongClickListener(v -> { chooseButton(slot, name); return true; });
     }
 
@@ -1520,15 +1519,9 @@ set(source, muted ? app + ", muted" : app);
                 cell.setLayoutParams(new GridView.LayoutParams(px(cw), px(152)));
                 FrameLayout b = button(cell, a.name, 0, 0, cw, 152, () -> tap.accept(a));
                 if (hold != null) b.setOnLongClickListener(x -> { hold.accept(a); return true; });
-                FrameLayout t = a.own == null ? tile(b, (cw - 76) / 2, 18, 76, 0xFF5B7C8D, a.icon) : tile(b, (cw - 76) / 2, 18, 76, 0xFFFFFFFF, R.drawable.ic_apps);
-                if (a.own != null) {
-                    ((GradientDrawable) t.getBackground()).setColor(0xFFF4F6F7);
-                    t.removeAllViews();
-                    ImageView i = icon(t, R.drawable.ic_apps, 9, 9, 58, Color.WHITE);
-                    i.setImageTintList(null);
-                    i.setImageDrawable(a.own);
-                }
-                text(b, a.name, 6, 103, cw - 12, 28, 23, bold, a.hidden ? p.soft : p.ink, Gravity.CENTER);
+                if (a.icon != 0) icon(b, a.icon, (cw - 54) / 2, 32, 54, p.soft);
+                else text(b, a.name.substring(0, a.name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT), 0, 26, cw, 66, 54, light, p.soft, Gravity.CENTER);
+                text(b, a.name, 6, 103, cw - 12, 28, 21, medium, a.hidden ? p.soft : p.ink, Gravity.CENTER);
                 if (a.hidden) b.setAlpha(.5f);
                 return cell;
             }
