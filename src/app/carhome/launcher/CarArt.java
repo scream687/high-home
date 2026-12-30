@@ -12,7 +12,7 @@ import java.io.File;
 /** The driver's car: a plain drawing in the chosen shape and colour, or their own picture. Drawn in a 236 by 118 box. */
 final class CarArt {
     /** The photo of the driver's own model, in place of a drawing. */
-    static final int PHOTO = -2;
+    static final int SPORT = -3, PHOTO = -2;
     static final String[] SHAPE = {"Hatchback", "SUV", "Sedan"}, COLOUR = {"White", "Silver", "Grey", "Black", "Red", "Blue", "Green", "Orange"};
     static final int[] PAINT = {0xFFF2F3F1, 0xFFB4B9BC, 0xFF6C7277, 0xFF2B2E31, 0xFFB9202B, 0xFF2A5C9A, 0xFF5E6B2A, 0xFFD9772B};
     private static final int GLASS = 0xFF1C2226, TYRE = 0xFF17181A, RIM = 0xFFC9CDCF;

@@ -144,4 +144,28 @@ final class Media {
         else t.play();
         return true;
     }
+
+    private static MediaMetadata about(MediaController m) { return m == null ? null : m.getMetadata(); }
+
+    static String artist(MediaController m) {
+        MediaMetadata d = about(m);
+        String s = d == null ? null : d.getString(MediaMetadata.METADATA_KEY_ARTIST);
+        return TextUtils.isEmpty(s) ? null : s;
+    }
+
+    static android.graphics.Bitmap cover(MediaController m) {
+        MediaMetadata d = about(m);
+        if (d == null) return null;
+        android.graphics.Bitmap b = d.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        return b != null ? b : d.getBitmap(MediaMetadata.METADATA_KEY_ART);
+    }
+
+    static long length(MediaController m) { MediaMetadata d = about(m); return d == null ? 0 : d.getLong(MediaMetadata.METADATA_KEY_DURATION); }
+
+    /** Players tell the place only now and then, so the time since is added. */
+    static long at(MediaController m) {
+        PlaybackState s = m == null ? null : m.getPlaybackState();
+        if (s == null || s.getPosition() < 0) return -1;
+        return s.getPosition() + (s.getState() == PlaybackState.STATE_PLAYING ? (long) ((android.os.SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed()) : 0);
+    }
 }

@@ -8,8 +8,8 @@ android {
         applicationId = "carhome.custom"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "3.0.0"
+        versionCode = 5
+        versionName = "4.0.0"
     }
     sourceSets.getByName("main") {
         manifest.srcFile("AndroidManifest.xml")

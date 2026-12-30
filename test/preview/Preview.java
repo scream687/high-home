@@ -111,15 +111,15 @@ public class Preview {
             int[] z = sizes[k];
             String n = z[0] + "x" + z[1];
             base(); shot(n + "-home", z[0], z[1]);
-            for (String sheet : new String[] {"All apps", "Air quality", "Choose your car", "Work"}) { base(); shot(n + "-" + sheet.toLowerCase().replace(' ', '-'), z[0], z[1], sheet); }
+            for (String sheet : new String[] {"All apps", "Air quality", "Choose your car", "Go to a place"}) { base(); shot(n + "-" + sheet.toLowerCase().replace(' ', '-'), z[0], z[1], sheet); }
             base(); Fuel.here = false; drive(94, 38.4); Context.P.m.put("limit", 90); Logic.units = Logic.METRIC; shot(n + "-driving", z[0], z[1]);
             base(); Context.P.m.remove("set up"); Media.on = false; Context.P.m.put("nogps", true); Weather.W = null; Home.on = false; Context.P.m.put("home asked", true); shot(n + "-first-start", z[0], z[1]);
             for (int way = 0; way < 3; way++) { base(); Context.P.m.remove("set up"); Home.on = false; Home.way = way; Context.P.m.put("light", way == 1); shot(n + "-home-popup-" + way, z[0], z[1]); }
             base(); shot(n + "-speed-up", z[0], z[1], "All apps", "Settings", "Speed up this display");
             base(); shot(n + "-about", z[0], z[1], "All apps", "Settings", "About and privacy, Open");
             base(); CarPlay.here = true; shot(n + "-carplay-ready", z[0], z[1]);
-            base(); shot(n + "-carplay-page", z[0], z[1], "CarPlay");
-            base(); shot(n + "-carplay-help", z[0], z[1], "CarPlay", "How to connect, Read");
+            base(); shot(n + "-carplay-page", z[0], z[1], "Settings", "CarPlay");
+            base(); shot(n + "-carplay-help", z[0], z[1], "Settings", "CarPlay", "How to connect, Read");
             base(); Install.app = CarPlay.APP; Install.percent = 100; shot(n + "-carplay-loading", z[0], z[1]);
             base(); below = true; shot(n + "-settings", z[0], z[1], "All apps", "Settings"); below = false;
             base(); shot(n + "-voice", z[0], z[1], "All apps", "Settings", "Welcome voice, Off");
@@ -139,7 +139,7 @@ public class Preview {
             turn(a, z[0], z[1]);
             Logic.Grid g = new Logic.Grid(z[0], z[1]);
             View mute = find(a.content, "Mute");
-            if (mute == null || Math.abs(mute.w - 114 * g.scale) > 2) { bad = true; System.out.println("Not laid out again at " + z[0] + "x" + z[1]); }
+            if (mute == null || Math.abs(mute.w - 74 * g.scale) > 2) { bad = true; System.out.println("Not laid out again at " + z[0] + "x" + z[1]); }
         }
     }
 
