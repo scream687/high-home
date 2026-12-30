@@ -19,7 +19,7 @@ import java.net.URL;
 
 /**
  * Downloads an app and hands it to Android, which asks the driver before it installs.
- * Only after a tap, and only for one exact file: the DiPlay release named in {@link CarPlay}.
+ * Only after a tap, and only for one exact file: the DiPlay release named in {@link CarPlay}, or an app in {@link Get}.
  */
 final class Install {
     /** The app that percent is about, and the session Android has of it, else -1. */
@@ -49,11 +49,12 @@ final class Install {
         return false;
     }
 
-    static void start(Context any) {
+    static void start(Context any) { start(any, CarPlay.APP, CarPlay.FILE, CarPlay.SIZE, CarPlay.SHA256); }
+
+    static void start(Context any, String pkg, String file, int size, String sha256) {
         if (percent >= 0) return;
         if (asked != 0 && SystemClock.elapsedRealtime() - asked < 5000) return;
         Context c = any.getApplicationContext();
-        String pkg = CarPlay.APP;
         app = pkg;
         percent = 0;
         session = -1;
@@ -61,7 +62,7 @@ final class Install {
         new Thread(() -> {
             String wrong = null;
             try {
-                if (!running(c, pkg) && !askAgain(c, pkg)) fetch(c, pkg, CarPlay.FILE, CarPlay.SIZE, CarPlay.SHA256);
+                if (!running(c, pkg) && !askAgain(c, pkg)) fetch(c, pkg, file, size, sha256);
             } catch (IOException | RuntimeException e) {
                 wrong = "Couldn't download it. Check the internet, the date and the free space";
             }

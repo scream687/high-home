@@ -21,8 +21,8 @@ final class Apps {
     static final int VIDEOS = 0, MUSIC = 1, THIRD = 2, BLUETOOTH = 3;
     private static final String[] MAPS = {GOOGLE_MAPS, "com.google.android.apps.mapslite", "com.waze", "com.mmi.maps", "app.organicmaps", "net.osmand", "net.osmand.plus"};
     private static final String[][] FIRST = {
-        {"com.google.android.youtube", "org.schabi.newpipe", "InfinityLoop1309.NewPipeEnhanced", "org.videolan.vlc"},
-        {"com.convx.music", "com.spotify.music", "com.google.android.apps.youtube.music", "com.jio.media.jiobeats", "com.gaana", "com.metrolist.music", "org.oxycblt.auxio"},
+        {"org.schabi.newpipe", "com.google.android.youtube", "InfinityLoop1309.NewPipeEnhanced", "org.videolan.vlc"},
+        {"com.metrolist.music", "com.spotify.music", "com.google.android.apps.youtube.music", "com.jio.media.jiobeats", "com.gaana", "org.oxycblt.auxio"},
         {FUEL}, {},
     };
     /** Makers name their own apps differently, but nearly always with one of these words. */
@@ -47,7 +47,7 @@ final class Apps {
         {"fuel|petrol|pump", R.drawable.ic_pump},
         {"diplay|carplay|autokit|zlink|android ?auto\\b|tlink", R.drawable.ic_carplay},
         {"radio|\\bfm\\b", R.drawable.ic_l_radio_l},
-        {"convx|spotify|gaana|saavn|jiobeats|wynk|soundcloud", R.drawable.ic_l_note},
+        {"metrolist|convx|spotify|gaana|saavn|jiobeats|wynk|soundcloud", R.drawable.ic_l_note},
         {"music|audio ?player|auxio", R.drawable.ic_music},
         {"equali[sz]er|autoeq|dsp|audiofx", R.drawable.ic_l_eq_l},
         {"sound|volume|audio", R.drawable.ic_l_sound_l},
@@ -67,7 +67,7 @@ final class Apps {
         {"browser|chrome|firefox|webview|internet|opera|edge", R.drawable.ic_l_globe_l},
         {"record|voice|assistant", R.drawable.ic_l_mic_l},
         {"note|docs|pdf|manual|office", R.drawable.ic_l_note_l},
-        {"download|update|install", R.drawable.ic_l_down},
+        {"localsend|download|update|install", R.drawable.ic_l_down},
         {"wi-?fi|hotspot|network", R.drawable.ic_l_wifi_l},
         {"theme|wallpaper|launcher|car home", R.drawable.ic_l_paint},
         {"setting|config|tool", R.drawable.ic_o_gear},
@@ -171,7 +171,8 @@ final class Apps {
         {"carhome.launcher", "Old Car Home", "A second home screen that also runs all the time"},
         {"com.google.android.youtube", "YouTube", "Large, and works in the background"},
         {"com.google.android.apps.maps", "Google Maps", "Not needed when you use maps in CarPlay"},
-        {"com.convx.music", "com.spotify.music", "Spotify", "Not needed when music comes from the iPhone"},
+        {"com.convx.music", "Convx", "Metrolist does the same and is much smaller"},
+        {"com.spotify.music", "Spotify", "Not needed when music comes from the iPhone"},
         {"com.apple.android.music", "Apple Music", "Not needed when music comes from the iPhone"},
         {"com.google.android.apps.pdfviewer", "PDF viewer", "Not needed in a car"},
         {"org.fdroid.fdroid", "F-Droid", "An app store that checks for updates"},

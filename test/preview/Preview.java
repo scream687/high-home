@@ -119,6 +119,7 @@ public class Preview {
             base(); shot(n + "-about", z[0], z[1], "All apps", "Settings", "About and privacy, Open");
             base(); CarPlay.here = true; shot(n + "-carplay-ready", z[0], z[1]);
             base(); shot(n + "-carplay-page", z[0], z[1], "Settings", "CarPlay");
+            base(); shot(n + "-get", z[0], z[1], "Settings", "Get apps");
             base(); shot(n + "-carplay-help", z[0], z[1], "Settings", "CarPlay", "How to connect, Read");
             base(); Install.app = CarPlay.APP; Install.percent = 100; shot(n + "-carplay-loading", z[0], z[1]);
             base(); below = true; shot(n + "-settings", z[0], z[1], "All apps", "Settings"); below = false;

@@ -216,7 +216,7 @@ public class HomeActivity extends Activity {
             if (SystemClock.elapsedRealtime() / 1000 % 3 == 0) showMute(); // The knob and the phone change these without telling.
             if (wantLight() != p.light) rebuild();
             showCar();
-            if (Install.percent >= 0 || CarPlay.NAME.equals(sheetName) || "Settings".equals(sheetName)) showCarPlay();
+            if (Install.percent >= 0 || CarPlay.NAME.equals(sheetName) || GET.equals(sheetName) || "Settings".equals(sheetName)) showCarPlay();
             long t = SystemClock.elapsedRealtime();
             if (t > nextWeather && !fetching) fetchWeather();
         }
@@ -938,6 +938,7 @@ set(source, muted ? app + ", muted" : app);
             Install.question = null;
         }
         if (carPlayValue != null && CarPlay.NAME.equals(sheetName)) set(carPlayValue, carPlayValue());
+        if (GET.equals(sheetName)) for (int i = 0; i < Get.ALL.length; i++) if (getValues[i] != null) set(getValues[i], getValue(Get.ALL[i][Get.PKG]));
         if (carPlayText == null) return;
         boolean loading = CarPlay.app(this).equals(CarPlay.APP) && Install.percent(CarPlay.APP) >= 0;
         set(carPlayText, loading ? "Loading " + Install.percent + "%" : CarPlay.open(this) != null ? "Tap to open" : Install.running(this, CarPlay.APP) ? "Installing" : "Tap to set up");
@@ -950,6 +951,29 @@ set(source, muted ? app + ", muted" : app);
 
     private String carPlayValue() {
         return Install.percent(CarPlay.APP) >= 0 ? Install.percent + "%" : !Apps.installed(this, CarPlay.APP) ? Install.running(this, CarPlay.APP) ? "Installing" : "Install" : CarPlay.app(this).equals(CarPlay.APP) ? "Open" : "Use this";
+    }
+
+    private static final String GET = "Get apps";
+    private final TextView[] getValues = new TextView[Get.ALL.length];
+
+    private String getValue(String pkg) {
+        return Install.percent(pkg) >= 0 ? Install.percent + "%" : Apps.installed(this, pkg) ? "Open" : Install.running(this, pkg) ? "Installing" : "Install";
+    }
+
+    private void openGet() {
+        FrameLayout s = openSheet(GET);
+        settingY = 98;
+        for (int i = 0; i < Get.ALL.length; i++) {
+            String[] a = Get.ALL[i];
+            String pkg = a[Get.PKG];
+            getValues[i] = setting(s, a[Get.NAME], a[Get.ABOUT], getValue(pkg), () -> {
+                if (Apps.installed(this, pkg)) {
+                    Intent open = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (open == null || !go(open)) say(a[Get.NAME] + " didn't open");
+                } else if (Install.percent >= 0) say("Wait for the other download first");
+                else Install.start(this, pkg, a[Get.FILE], Integer.parseInt(a[Get.SIZE]), a[Get.SHA256]);
+            });
+        }
     }
 
     private void openCarPlay() {
@@ -1250,6 +1274,7 @@ set(source, muted ? app + ", muted" : app);
         boolean isHome = Home.on(this);
         setting(list, "Home screen", "Open Car Home when the display starts", isHome ? "On" : "Choose", () -> { if (!isHome) offerHome(); else if (!Home.page(this)) say(NO_PAGE); });
         setting(list, CarPlay.NAME, "Maps, music and calls from your iPhone", CarPlay.open(this) != null ? "Ready" : "Set up", this::openCarPlay);
+        setting(list, "Get apps", "NewPipe, Metrolist, Auxio and LocalSend", "Open", this::openGet);
         int shape = Store.prefs(this).getInt("car shape", CarArt.SPORT);
         setting(list, "Your car", "Shape and colour, or your own picture", shape == CarArt.SPORT ? "Sportline" : shape == CarArt.PHOTO ? "Exter" : shape < 0 ? "Your picture" : CarArt.COLOUR[Store.prefs(this).getInt("car colour", 0)] + " " + CarArt.SHAPE[shape].toLowerCase(Locale.ROOT).replace("suv", "SUV"), this::openCar);
         setting(list, "Speed up this display", "Remove apps you don't use", "Open", this::openCleanUp);

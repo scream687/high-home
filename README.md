@@ -6,6 +6,8 @@ Later versions of Car Home have a licence that doesn't allow changed copies, so 
 
 CarPlay itself is a separate app, [DiPlay](https://github.com/shihabal3amri/DiPlay) (GPL-3.0). To move to a newer one, change FILE, SIZE and SHA256 together in `CarPlay.java`.
 
+Settings, Get apps installs [NewPipe](https://github.com/TeamNewPipe/NewPipe), [Metrolist](https://github.com/MetrolistGroup/Metrolist), [Auxio](https://github.com/OxygenCobalt/Auxio) (all GPL-3.0) and [LocalSend](https://github.com/localsend/localsend) (Apache-2.0). They are separate apps, downloaded from their makers. Their versions are fixed in `Get.java`.
+
 - `./build.sh` builds the APK. Keep `~/.android/debug.keystore`: without that key, updates won't install over the old app.
 - The car photo (`res/drawable-nodpi/exter.webp`) is by Connect2Sam, Wikimedia Commons, CC BY 3.0: cut out, painted white, plate blanked.
 - `./preview.sh` draws every screen at 15 display sizes and checks that all words fit.
