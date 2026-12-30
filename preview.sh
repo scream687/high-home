@@ -8,8 +8,11 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 python3 test/preview/shims.py "$T/src"; python3 test/preview/stand-ins.py "$T/src"
 A=src/app/carhome/launcher
-javac -nowarn -XDignore.symbol.file -d "$T/out" -cp "$JAR" $(find "$T/src" -name '*.java') $A/{HomeActivity,Gauge,CarArt,Logic,Palette,Store}.java build/gen/app/carhome/launcher/R.java test/preview/Preview.java 2>&1 | grep -vE '^Note|warning|sun.misc|\^|^$' || true
+python3 -c 'import sys,glob,os;from PIL import Image
+os.makedirs(sys.argv[1])
+for f in glob.glob("res/drawable-nodpi/*.webp"): Image.open(f).save(sys.argv[1]+"/"+os.path.basename(f)[:-5]+".png")' "$T/photos"
+javac -nowarn -XDignore.symbol.file -d "$T/out" -cp "$JAR" $(find "$T/src" -name '*.java') $A/{HomeActivity,CarArt,Logic,Palette,Store}.java build/gen/app/carhome/launcher/R.java test/preview/Preview.java 2>&1 | grep -vE '^Note|warning|sun.misc|\^|^$' || true
 fail=0; pids=()
-for i in 0 1 2 3; do java -Djava.awt.headless=true -Dfonts="${FONTS:-$HOME/Library/Fonts}" -cp "$T/out:$JAR" app.carhome.launcher.Preview "$OUT" $i 4 & pids+=($!); done
+for i in 0 1 2 3; do java -Djava.awt.headless=true -Dphotos="$T/photos" -Dfonts="${FONTS:-$HOME/Library/Fonts}" -cp "$T/out:$JAR" app.carhome.launcher.Preview "$OUT" $i 4 & pids+=($!); done
 for p in $pids; do wait $p || fail=1; done
 [ $fail = 0 ] && echo "Every word fits" || echo "Something is wrong: see above"; exit $fail

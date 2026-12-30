@@ -79,50 +79,25 @@ final class Logic {
     static String hour(int h) { return h24 ? String.format(Locale.ROOT, "%02d:00", h) : (h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"); }
 
     // ---- The layout: seven panels that fill any screen ----
-    static final int CAR = 0, MAP = 1, AIR = 2, ROWS = 3, MUSIC = 4, MUTE = 5, APPS = 6, SHEET = 7;
 
     /**
      * Drawn for 1280x660 (or 912x1046 upright) and then enlarged or reduced as a whole to the largest size that fits.
      * Whatever is left over is shared between the panels, so there are no bars at the sides.
      */
     static final class Grid {
-        final boolean tall;
         /** Real pixels for each layout unit. */
         final float scale;
-        /** x, y, width and height of each panel, in layout units. */
-        final int[][] at = new int[8][];
+        /** The size of the display in layout units. */
+        final int w, h;
+        /** x, y, width and height of an open page: all but the row of apps on the left, or all of an upright display. */
+        final int[] sheet;
 
         Grid(int width, int height) {
             float wide = Math.min(width / 1280f, height / 660f), up = Math.min(width / 912f, height / 1046f);
-            tall = up > wide;
-            scale = Math.max(.1f, tall ? up : wide);
-            int w = Math.max(tall ? 912 : 1280, (int) (width / scale)), h = Math.max(tall ? 1046 : 660, (int) (height / scale)), g = 12, m = 16;
-            int ex = w - (tall ? 912 : 1280), ey = h - (tall ? 1046 : 660);
-            if (tall) {
-                int l = 440 + ex / 2, r = w - 2 * m - g - l, x = m + l + g, more = Math.round(ey * .6f);
-                int car = 628 + more, map = 250 + Math.round(more * .4f), air = 112 + Math.round(more * .2f);
-                int y = m + car + g, rest = h - m - y, music = Math.round((rest - g) * .69f);
-                at[CAR] = new int[] {m, m, l, car};
-                at[MAP] = new int[] {x, m, r, map};
-                at[AIR] = new int[] {x, m + map + g, r, air};
-                at[ROWS] = new int[] {x, m + map + air + 2 * g, r, car - map - air - 2 * g};
-                at[APPS] = new int[] {m, y, l, rest};
-                at[MUSIC] = new int[] {x, y, r, music};
-                at[MUTE] = new int[] {x, y + music + g, r, rest - music - g};
-                at[SHEET] = new int[] {m, m, w - 2 * m, car};
-            } else {
-                int a = 440 + Math.round(ex * .34f), b = 428 + Math.round(ex * .36f), c = w - 2 * m - 2 * g - a - b;
-                int h1 = 250 + Math.round(ey * .4f), h2 = 112 + Math.round(ey * .2f), h3 = h - 2 * m - 2 * g - h1 - h2;
-                int x2 = m + a + g, x3 = x2 + b + g, y2 = m + h1 + g, y3 = y2 + h2 + g;
-                at[CAR] = new int[] {m, m, a, h - 2 * m};
-                at[MAP] = new int[] {x2, m, b, h1};
-                at[AIR] = new int[] {x2, y2, b, h2};
-                at[ROWS] = new int[] {x2, y3, b, h3};
-                at[MUSIC] = new int[] {x3, m, c, h1};
-                at[MUTE] = new int[] {x3, y2, c, h2};
-                at[APPS] = new int[] {x3, y3, c, h3};
-                at[SHEET] = new int[] {m, m, a + g + b, h - 2 * m};
-            }
+            scale = Math.max(.1f, Math.max(wide, up));
+            w = Math.max(up > wide ? 912 : 1280, (int) (width / scale));
+            h = Math.max(up > wide ? 1046 : 660, (int) (height / scale));
+            sheet = up > wide ? new int[] {12, 12, w - 24, h - 24} : new int[] {120, 12, w - 132, h - 24};
         }
     }
 

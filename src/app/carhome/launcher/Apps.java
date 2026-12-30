@@ -124,4 +124,26 @@ final class Apps {
         if ("com.waze".equals(m) && point) return new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=" + to + "&navigate=yes")).setPackage(m);
         return new Intent(Intent.ACTION_VIEW, Uri.parse(point ? "geo:" + to + "?q=" + to : "geo:0,0?q=" + Uri.encode(to))).setPackage(m);
     }
+
+    /** Apps a 1 GB display does better without. Nothing from the display's maker: its radio, sound and buttons depend on those. */
+    static final String[][] EXTRA = {
+        {"carhome.launcher", "Old Car Home", "A second home screen that also runs all the time"},
+        {"com.google.android.youtube", "YouTube", "Large, and works in the background"},
+        {"com.google.android.apps.maps", "Google Maps", "Not needed when you use maps in CarPlay"},
+        {"com.spotify.music", "Spotify", "Not needed when music comes from the iPhone"},
+        {"com.apple.android.music", "Apple Music", "Not needed when music comes from the iPhone"},
+        {"com.google.android.apps.pdfviewer", "PDF viewer", "Not needed in a car"},
+        {"org.fdroid.fdroid", "F-Droid", "An app store that checks for updates"},
+        {"com.adups.fota", "Adups updater", "Known for sending data. May stop system updates"},
+        {"com.google.android.feedback", "Google feedback", "Only sends error reports"},
+        {"com.termux", "Termux", "Remove this last, once all is set up"},
+    };
+
+    /** True when it can be removed, false when it can only be turned off, null when it is gone or already off. */
+    static Boolean removable(Context c, String pkg) {
+        try {
+            android.content.pm.ApplicationInfo a = c.getPackageManager().getApplicationInfo(pkg, 0);
+            return !a.enabled ? null : (a.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) { return null; }
+    }
 }
