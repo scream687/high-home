@@ -1,0 +1,25 @@
+[package]
+name = "carhome"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+regex-lite = "0.1"
+sha2 = { version = "0.10", default-features = false }
+tinyjson = "2"
+unicode-normalization = { version = "0.1", default-features = false }
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
