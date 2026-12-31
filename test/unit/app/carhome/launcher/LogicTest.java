@@ -195,6 +195,8 @@ public class LogicTest {
             {"play some music", "play"}, {"unmute", "unmute"}, {"mute", "mute"}, {"next song", "next"}, {"open spotify", "open:Spotify"}, {"open radio [unk]", "open:Radio"},
             {"navigate to home town cafe", "go:home town cafe"}, {"take me to india gate", "go:india gate"}, {"start the parking timer", "timer"}, {"stop the parking timer", "timer off"}, {"Will it rain?", "weather"}, {"I like bananas", "unknown"}, {"", "unknown"}, {null, "unknown"}};
         for (String[] one : all) assertEquals(one[0], one[1], Orders.read(one[0], apps).toString());
+        assertEquals("previous", Orders.read("go back to the last track", apps).toString());
+        assertEquals("cancel", Orders.read("go back", apps).toString());
         assertTrue(Orders.needsPlace("take me to [unk]"));
         assertTrue("no place yet", Orders.needsPlace("navigate to"));
         assertFalse(Orders.needsPlace("take me home"));

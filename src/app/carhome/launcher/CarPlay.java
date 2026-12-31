@@ -8,8 +8,8 @@ import android.content.pm.ResolveInfo;
 import android.provider.Settings;
 
 /**
- * CarPlay. A separate app shows the iPhone's screen: DiPlay, which Car Home fetches if the driver asks, or one the
- * display already has, such as AutoKit with a dongle. Car Home only opens it. None of its code is in here.
+ * CarPlay. A separate app shows the iPhone's screen: DiPlay, which High Home fetches if the driver asks, or one the
+ * display already has, such as AutoKit with a dongle. High Home only opens it. None of its code is in here.
  */
 final class CarPlay {
     static final String NAME = "CarPlay", APP = "com.shihab.diplay";

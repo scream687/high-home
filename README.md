@@ -1,4 +1,4 @@
-# Car Home CarPlay
+# High Home
 
 A light home screen for a 1 GB Android car display, with CarPlay up front.
 Personal copy based on [Car Home 1.3.0](https://github.com/mrtanmaypandey/car-home/tree/v1.3.0) by Tanmay Pandey (MIT, see LICENSE).

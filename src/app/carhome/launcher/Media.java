@@ -105,7 +105,7 @@ final class Media {
         return first != null ? remember(first) : phone != null && (phoneLast || paused == null) ? phone : paused;
     }
 
-    /** The phone only until Car Home closes: without it, DiPlay has nothing to play. */
+    /** The phone only until High Home closes: without it, DiPlay has nothing to play. */
     private MediaController remember(MediaController m) {
         phoneLast = m.getPackageName().equals(CarPlay.APP);
         if (!phoneLast && !m.getPackageName().equals(lastApp())) Store.prefs(c).edit().putString("player", m.getPackageName()).apply();

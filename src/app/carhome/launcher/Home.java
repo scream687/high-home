@@ -9,7 +9,7 @@ import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.provider.Settings;
 
-/** Makes Car Home the display's home screen. Android always asks the driver itself, and how it asks depends on its version. */
+/** Makes High Home the display's home screen. Android always asks the driver itself, and how it asks depends on its version. */
 final class Home {
     /** Android's own question (10 and newer), its list of home screens with "Always" (8 and 9), or a page in its settings. */
     static final int QUESTION = 0, LIST = 1, PAGE = 2;

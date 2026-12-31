@@ -17,6 +17,7 @@ final class Orders {
     /** The first match wins, so longer sentences come before the words inside them. */
     private static final Map<String, String[]> SAY = new LinkedHashMap<>();
     static {
+        SAY.put("previous", new String[] {"go back to the last track", "go back to the last song", "previous song", "last song", "previous track", "last track", "previous"});
         SAY.put("cancel", new String[] {"never mind", "cancel", "go back", "close this"});
         SAY.put("help", new String[] {"what can you do", "what can i say", "help"});
         SAY.put("carplay", new String[] {"open car play", "start car play", "connect my phone", "connect my i phone", "car play"});
@@ -31,7 +32,6 @@ final class Orders {
         SAY.put("louder", new String[] {"volume up", "louder", "turn it up", "increase the volume", "increase volume"});
         SAY.put("quieter", new String[] {"volume down", "quieter", "softer", "turn it down", "reduce the volume", "reduce volume", "decrease volume"});
         SAY.put("next", new String[] {"next song", "skip this song", "next track", "change the song", "skip", "next"});
-        SAY.put("previous", new String[] {"previous song", "last song", "previous track", "previous"});
         SAY.put("pause", new String[] {"pause the music", "stop the music", "pause music", "stop music", "pause"});
         SAY.put("play", new String[] {"play some music", "play music", "play the music", "resume music", "resume", "play"});
         SAY.put("air", new String[] {"how is the air quality", "what is the air quality", "how is the air", "air quality", "pollution"});

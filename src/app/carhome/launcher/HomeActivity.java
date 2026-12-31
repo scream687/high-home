@@ -53,7 +53,7 @@ import java.util.concurrent.Executors;
 /** The home screen. All positions are in the units of {@link Logic.Grid}, which fits them to any display. */
 public class HomeActivity extends Activity {
     private static final int LOCATION = 1, PICTURE = 2, SOUND = 3, HOME = 4, MIC = 5;
-    private static final String NO_PAGE = "Press the home button and choose Car Home CarPlay";
+    private static final String NO_PAGE = "Press the home button and choose High Home";
     private static final int[] LIMITS = {0, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130};
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -82,7 +82,7 @@ public class HomeActivity extends Activity {
     private View weatherTile;
     private FrameLayout sheet;
     private String sheetName;
-    /** The question whether Car Home may be the home screen. In front of everything else, and null when it is not asked. */
+    /** The question whether High Home may be the home screen. In front of everything else, and null when it is not asked. */
     private FrameLayout offer;
 
     private Media media;
@@ -1233,7 +1233,7 @@ set(source, muted ? app + ", muted" : app);
         text(s, "Weather and air quality from Open-Meteo.com", 32, h - 48, all - 64, 36, 20, medium, p.soft, Gravity.START);
     }
 
-    // ---- The question whether Car Home may be the home screen ----
+    // ---- The question whether High Home may be the home screen ----
     private void offerHome() {
         if (offer != null) frame.removeView(offer);
         offer = new FrameLayout(this);
@@ -1243,16 +1243,16 @@ set(source, muted ? app + ", muted" : app);
         int all = Math.round((frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight()) / grid.scale), high = Math.round((frame.getHeight() - frame.getPaddingTop() - frame.getPaddingBottom()) / grid.scale);
         int w = 800, h = 376, way = Home.way(this);
         FrameLayout card = panel(offer, (all - w) / 2, (high - h) / 2, w, h);
-        text(card, "Make Car Home your home screen?", 40, 32, w - 80, 60, 40, figures, p.ink, Gravity.START);
+        text(card, "Make High Home your home screen?", 40, 32, w - 80, 60, 40, figures, p.ink, Gravity.START);
         text(card, "It then opens by itself when the display starts.", 40, 104, w - 80, 34, 26, medium, p.soft, Gravity.START);
         text(card, "Your old home screen stays on the display.", 40, 142, w - 80, 34, 26, medium, p.soft, Gravity.START);
-        text(card, way == Home.QUESTION ? "Next, tap Car Home CarPlay, then Set as default." : way == Home.LIST ? "Next, tap Car Home CarPlay, then Always." : "Next, choose Car Home CarPlay in the settings.", 40, 196, w - 80, 36, 28, bold, p.accent, Gravity.START);
+        text(card, way == Home.QUESTION ? "Next, tap High Home, then Set as default." : way == Home.LIST ? "Next, tap High Home, then Always." : "Next, choose High Home in the settings.", 40, 196, w - 80, 36, 28, bold, p.accent, Gravity.START);
         FrameLayout yes = solid(card, 40, 260, 460, 84, p.accent), no = solid(card, 516, 260, w - 556, 84, p.line);
-        text(button(yes, "Yes, use Car Home", 0, 0, 460, 84, () -> {
+        text(button(yes, "Yes, use High Home", 0, 0, 460, 84, () -> {
             closeOffer();
             asked = SystemClock.elapsedRealtime();
             if (!Home.ask(this, HOME)) say(NO_PAGE);
-        }), "Yes, use Car Home", 0, 0, 460, 84, 32, bold, p.bg, Gravity.CENTER);
+        }), "Yes, use High Home", 0, 0, 460, 84, 32, bold, p.bg, Gravity.CENTER);
         text(button(no, "Not now", 0, 0, w - 556, 84, () -> { closeOffer(); say("You can change this in Settings"); }), "Not now", 0, 0, w - 556, 84, 32, bold, p.ink, Gravity.CENTER);
     }
 
@@ -1289,7 +1289,7 @@ set(source, muted ? app + ", muted" : app);
         });
         setting(list, "Song names", "Needs notification access. No notification is read", media.allowed ? "On" : "Allow", this::allowSongs);
         boolean isHome = Home.on(this);
-        setting(list, "Home screen", "Open Car Home when the display starts", isHome ? "On" : "Choose", () -> { if (!isHome) offerHome(); else if (!Home.page(this)) say(NO_PAGE); });
+        setting(list, "Home screen", "Open High Home when the display starts", isHome ? "On" : "Choose", () -> { if (!isHome) offerHome(); else if (!Home.page(this)) say(NO_PAGE); });
         setting(list, CarPlay.NAME, "Maps, music and calls from your iPhone", CarPlay.open(this) != null ? "Ready" : "Set up", this::openCarPlay);
         setting(list, "Get apps", "NewPipe, Metrolist, Auxio and LocalSend", "Open", this::openGet);
         int shape = Store.prefs(this).getInt("car shape", CarArt.SPORT);

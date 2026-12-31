@@ -26,7 +26,7 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="fuellog.mileage" />
     </queries>
-    <application android:label="Car Home CarPlay" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@style/Car" android:enableOnBackInvokedCallback="false">
+    <application android:label="High Home" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@style/Car" android:enableOnBackInvokedCallback="false">
         <activity android:name=".HomeActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|locale|layoutDirection|fontScale">
             <intent-filter>
@@ -45,7 +45,7 @@
         <service android:name=".DriveService" android:exported="false" android:foregroundServiceType="location" />
         <receiver android:name=".Install$Answer" android:exported="false" />
         <!-- Android shows what is playing only to apps with notification access. No notification is ever read. -->
-        <service android:name=".MediaAccess" android:exported="true" android:label="Car Home music panel" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+        <service android:name=".MediaAccess" android:exported="true" android:label="High Home music panel" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
     </application>

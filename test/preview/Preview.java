@@ -152,7 +152,7 @@ public class Preview {
 
     /** The question about the home screen: asked once, kept while the display turns, and never when there is no need. */
     static void question() throws Exception {
-        String yes = "Yes, use Car Home";
+        String yes = "Yes, use High Home";
         base(); check(find(open(1280, 660).content, yes) == null, "Asked although it is the home screen");
         Home.on = false;
         HomeActivity a = open(1280, 660);
