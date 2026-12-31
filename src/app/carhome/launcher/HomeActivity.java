@@ -831,9 +831,9 @@ set(source, muted ? app + ", muted" : app);
         background.execute(() -> {
             List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList("Music", "Radio", "Videos", "Phone", "Maps"));
             for (Apps.App a : Apps.list(getApplicationContext(), true)) names.add(a.name);
-            main.post(() -> { if (visible) Ears.listen(this, Orders.sentences(names), new Ears.Heard() {
-                @Override public void hearing(boolean ready, float loud, String words) {
-                    set(askText, words.isEmpty() ? "Listening" : words);
+            main.post(() -> { if (visible) Ears.listen(this, names, new Ears.Heard() {
+                @Override public void hearing(float loud) {
+                    set(askText, "Listening");
                     orb.setScaleX(1 + loud * .22f);
                     orb.setScaleY(1 + loud * .22f);
                 }
@@ -852,7 +852,7 @@ set(source, muted ? app + ", muted" : app);
         if (Voice.percent >= 0) return;
         if (!voiceOffered) {
             voiceOffered = true;
-            say("Voice control needs one 38 MB download. Tap the microphone again to get it");
+            say("Voice control needs one " + Voice.left(this) / 1000000 + " MB download. Tap the microphone again to get it");
             return;
         }
         Voice.get(this, () -> {
@@ -937,13 +937,14 @@ set(source, muted ? app + ", muted" : app);
 
     private void openVoiceHelp() {
         words(openSheet("What you can say"),
+            "\u201cGhar le chalo\u201d, \u201cGaana badlo\u201d, \u201cAwaaz kam karo\u201d, \u201cPetrol pump kahan hai\u201d",
             "\u201cTake me home\u201d, \u201cTake me to work\u201d, \u201cNavigate to\u201d and a place",
             "\u201cFind a petrol pump\u201d, \u201cFind parking\u201d, \u201cStart the parking timer\u201d",
             "\u201cPlay music\u201d, \u201cPause\u201d, \u201cNext song\u201d, \u201cVolume up\u201d, \u201cMute\u201d",
             "\u201cOpen CarPlay\u201d, \u201cOpen radio\u201d, or open and any app\u2019s name",
             "\u201cHow is the weather?\u201d, \u201cWhat time is it?\u201d, \u201cHow far have I driven?\u201d",
             "\u201cDark mode\u201d, \u201cLight mode\u201d, \u201cSettings\u201d, \u201cCancel\u201d",
-            "After one 38 MB download it works without internet, in English. Your voice never leaves this display.");
+            "Say it your own way, in Hindi, English or both. After one download it works without internet, and your voice never leaves this display.");
     }
 
     // ---- CarPlay, with the separate app DiPlay or another one the display has ----

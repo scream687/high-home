@@ -1,6 +1,5 @@
 package app.carhome.launcher;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,43 +43,30 @@ final class Orders {
         SAY.put("apps", new String[] {"show all apps", "all apps", "show my apps"});
         SAY.put("settings", new String[] {"open settings", "settings"});
     }
-    private static final String[] GO = {"navigate to", "take me to", "drive to", "directions to", "go to"}, OPEN = {"open", "launch", "start"};
+    private static final String[] OPEN = {"open", "launch", "start"};
 
     private Orders() { }
 
-    /** Lower case words only, as the recogniser writes them. */
-    static String plain(String s) { return s == null ? "" : s.toLowerCase(java.util.Locale.ROOT).replace("[unk]", " ").replaceAll("[^\\p{L}\\p{Nd} ]", " ").replaceAll("\\s+", " ").trim(); }
+    static String plain(String s) { return Meaning.plain(s); }
 
-    /** Every sentence to listen for. Few choices make a small recogniser far more exact. */
-    static List<String> sentences(Iterable<String> apps) {
-        List<String> all = new ArrayList<>();
-        for (String[] s : SAY.values()) for (String one : s) all.add(one);
-        for (String g : GO) all.add(g);
-        for (String app : apps) if (plain(app).matches("[a-z ]+")) for (String o : OPEN) all.add(o + " " + plain(app));
-        all.add("[unk]");
-        return all;
-    }
-
-    /** A place name follows, which can be any words at all: only then is the sentence heard again without the list. */
-    static boolean needsPlace(String heard) {
-        Order o = read(heard, new ArrayList<>());
-        if (!o.what.equals("go") && !o.what.equals("unknown")) return false;
-        String h = " " + plain(heard) + " ";
-        for (String g : GO) if (h.contains(" " + g + " ")) return true;
-        return false;
-    }
+    /** Not the only sentences that work: a second guess for short ones that free listening got wrong. It counts only when one of them was heard exactly. */
+    static final List<String> COMMON = java.util.Arrays.asList(
+        "गाना बदलो", "अगला गाना", "नेक्स्ट सांग", "नेक्स्ट गाना लगाओ", "गाना चेंज करो", "पिछला गाना", "प्रीवियस सांग", "लास्ट सांग",
+        "गाना चलाओ", "म्यूजिक चलाओ", "प्ले म्यूजिक", "प्ले सांग", "म्यूजिक बंद करो", "गाना बंद करो", "गाना रोको", "स्टॉप म्यूजिक",
+        "पॉज म्यूजिक", "वॉल्यूम बढ़ाओ", "आवाज बढ़ाओ", "आवाज तेज करो", "वॉल्यूम अप", "वॉल्यूम कम करो", "आवाज कम करो", "आवाज धीमी करो",
+        "वॉल्यूम डाउन", "म्यूट करो", "म्यूट कर दो", "आवाज बंद करो", "आवाज चालू करो", "घर चलो", "घर ले चलो", "टेक मी होम",
+        "गो होम", "ऑफिस चलो", "ऑफिस ले चलो", "टेक मी टू ऑफिस", "पेट्रोल पंप ढूंढो", "पेट्रोल पंप कहां है", "पेट्रोल भरवाना है", "सीएनजी पंप ढूंढो",
+        "पार्किंग कहां है", "पार्किंग ढूंढो", "पार्किंग टाइमर चालू करो", "टाइमर बंद करो", "रेडियो चलाओ", "रेडियो खोलो", "ओपन रेडियो", "वीडियो चलाओ",
+        "ओपन वीडियो", "कार प्ले खोलो", "कार प्ले चलाओ", "ओपन कार प्ले", "मैप खोलो", "ओपन मैप्स", "यूट्यूब खोलो", "ओपन यूट्यूब",
+        "सेटिंग खोलो", "ओपन सेटिंग", "स्क्रीन डार्क करो", "डार्क मोड", "नाइट मोड", "लाइट मोड", "स्क्रीन लाइट करो", "मौसम कैसा है",
+        "आज मौसम कैसा है", "बारिश होगी क्या", "टाइम क्या हुआ है", "कितने बजे हैं", "टाइम बताओ", "हेल्प", "कैंसिल", "रहने दो");
 
     static Order read(String heard, Iterable<String> apps) {
+        if (Meaning.refused(heard)) return new Order("unknown", "");
         String h = " " + plain(heard) + " ";
         for (String app : apps) for (String o : OPEN) if (!plain(app).isEmpty() && h.contains(" " + o + " " + plain(app) + " ")) return new Order("open", app);
         for (String known : new String[] {"home", "work"}) for (String s : SAY.get(known)) if (h.endsWith(" " + s + " ")) return new Order(known, "");
-        for (String g : GO) {
-            int at = h.indexOf(" " + g + " ");
-            if (at < 0) continue;
-            String to = h.substring(at + g.length() + 2).trim();
-            if (!to.isEmpty()) return new Order("go", to);
-        }
-        for (Map.Entry<String, String[]> e : SAY.entrySet()) for (String s : e.getValue()) if (h.contains(" " + s + " ")) return new Order(e.getKey(), "");
-        return new Order("unknown", "");
+        for (Map.Entry<String, String[]> e : SAY.entrySet()) if (!e.getKey().equals("home") && !e.getKey().equals("work")) for (String s : e.getValue()) if (h.contains(" " + s + " ") && (s.contains(" ") || h.length() < s.length() + 8)) return new Order(e.getKey(), ""); // One word alone means little in a long sentence.
+        return Meaning.read(heard, apps);
     }
 }

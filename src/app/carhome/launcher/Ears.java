@@ -31,18 +31,19 @@ import org.vosk.Recognizer;
 
 /**
  * Listens after a tap and turns speech into words on this display itself: no sound is kept or sent.
- * The model needs about 100 MB, and Android 9 is slow to take freed memory back. So the listening runs in a process of its own,
+ * The model needs about 150 MB, and Android 9 is slow to take freed memory back. So the listening runs in a process of its own,
  * which ends soon after use. The static methods are the home screen's side; the rest runs in that process.
  */
 public final class Ears extends Service {
     interface Heard {
-        /** Called on the main thread. loud is 0 to 1; words is what was heard so far. */
-        void hearing(boolean ready, float loud, String words);
+        /** Called on the main thread. loud is 0 to 1. What was heard so far isn't shown: a half-heard guess can read as something rude. */
+        void hearing(float loud);
         /** The whole sentence, empty when nothing was said, or null when the microphone or the model failed. */
         void done(String words);
     }
 
-    private static final int RATE = 16000, LONGEST = 9000, SILENT = 5000, KEEP = 45000;
+    private static final int RATE = 16000, LONGEST = 9000, SILENT = 5000, KEEP = 20000;
+    private static final long ENGLISH_NEEDS = 150_000_000;
     private static final int LISTEN = 1, STOP = 2, HEARING = 3, DONE = 4;
     private static final Handler main = new Handler(Looper.getMainLooper());
     /** Counts the taps, so an answer to an earlier one is left alone. */
@@ -57,7 +58,7 @@ public final class Ears extends Service {
     private static final Runnable leave = Ears::leave;
     private static final Messenger answers = new Messenger(new Handler(Looper.getMainLooper(), m -> {
         if (m.arg1 != turn || !on) return true;
-        if (m.what == HEARING) heard.hearing(true, m.getData().getFloat("loud"), m.getData().getString("words")); else done(m.getData().getString("words"));
+        if (m.what == HEARING) heard.hearing(m.getData().getFloat("loud")); else done(m.getData().getString("words"));
         return true;
     }));
     private static final ServiceConnection link = new ServiceConnection() {
@@ -70,9 +71,10 @@ public final class Ears extends Service {
         @Override public void onServiceDisconnected(ComponentName n) { leave(); if (on) done(null); }
     };
 
-    static void listen(Context any, List<String> sentences, Heard to) {
+    /** apps are the names that can be opened. */
+    static void listen(Context any, List<String> apps, Heard to) {
         Message m = Message.obtain(null, LISTEN, ++turn, 0);
-        m.getData().putStringArrayList("sentences", new ArrayList<>(sentences));
+        m.getData().putStringArrayList("apps", new ArrayList<>(apps));
         m.replyTo = answers;
         on = true;
         heard = to;
@@ -118,8 +120,8 @@ public final class Ears extends Service {
             turn = m.arg1;
             int mine = m.arg1;
             Messenger to = m.replyTo;
-            List<String> sentences = m.getData().getStringArrayList("sentences");
-            if (m.what == LISTEN) worker.execute(() -> tell(to, DONE, mine, 0, words(mine, sentences, to)));
+            List<String> apps = m.getData().getStringArrayList("apps");
+            if (m.what == LISTEN) worker.execute(() -> tell(to, DONE, mine, 0, words(mine, apps, to)));
             return true;
         })).getBinder();
     }
@@ -134,10 +136,10 @@ public final class Ears extends Service {
         try { to.send(m); } catch (RemoteException e) { turn++; } // The home screen is gone, so stop listening.
     }
 
-    private String words(int mine, List<String> sentences, Messenger to) {
+    private String words(int mine, List<String> apps, Messenger to) {
         try {
-            if (model == null) { LibVosk.setLogLevel(LogLevel.WARNINGS); model = new Model(Voice.folder(this).getPath()); }
-            return mine == turn ? hear(mine, sentences, to) : "";
+            if (model == null) { LibVosk.setLogLevel(LogLevel.WARNINGS); model = new Model(Voice.folder(this, Voice.HINDI).getPath()); }
+            return mine == turn ? hear(mine, apps, to) : "";
         } catch (IOException | JSONException | RuntimeException | UnsatisfiedLinkError e) {
             android.util.Log.w("CarHome", "Voice", e);
             return null;
@@ -145,12 +147,12 @@ public final class Ears extends Service {
     }
 
     @SuppressLint("MissingPermission") // Asked for before listen is called.
-    private String hear(int mine, List<String> sentences, Messenger to) throws IOException, JSONException {
+    private String hear(int mine, List<String> apps, Messenger to) throws IOException, JSONException {
         int room = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE * 8); // Four seconds: a slow chip may fall behind, and no word should be lost.
         AudioRecord mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, room);
         ByteArrayOutputStream kept = new ByteArrayOutputStream(RATE * 8);
         String heard = "";
-        try (Recognizer r = new Recognizer(model, RATE, new JSONArray(sentences).toString())) {
+        try (Recognizer r = new Recognizer(model, RATE)) {
             if (mic.getState() != AudioRecord.STATE_INITIALIZED) return null;
             mic.startRecording();
             byte[] b = new byte[RATE / 5]; // A tenth of a second.
@@ -159,22 +161,38 @@ public final class Ears extends Service {
                 if (n <= 0) return null;
                 kept.write(b, 0, n);
                 boolean end = r.acceptWaveForm(b, n);
-                heard = Orders.plain(new JSONObject(end ? r.getResult() : r.getPartialResult()).optString(end ? "text" : "partial"));
-                tell(to, HEARING, mine, loud(b, n), heard);
+                heard = new JSONObject(end ? r.getResult() : r.getPartialResult()).optString(end ? "text" : "partial");
+                tell(to, HEARING, mine, loud(b, n), "");
                 if (end && !heard.isEmpty()) break;
             }
-            if (heard.isEmpty()) heard = Orders.plain(new JSONObject(r.getFinalResult()).optString("text"));
+            if (!heard.isEmpty()) { String last = new JSONObject(r.getFinalResult()).optString("text"); if (!last.isEmpty()) heard = last; }
         } finally {
             mic.release();
         }
-        if (mine != turn || !Orders.needsPlace(heard)) return heard;
-        // A place can be any words, so the same few seconds are heard again without the list of sentences.
-        try (Recognizer r = new Recognizer(model, RATE)) {
-            byte[] all = kept.toByteArray();
-            r.acceptWaveForm(all, all.length);
-            String free = Orders.plain(new JSONObject(r.getFinalResult()).optString("text"));
-            return Orders.read(free, new java.util.ArrayList<>()).what.equals("go") ? free : "";
+        if (mine != turn || heard.isEmpty() || Meaning.refused(heard) || known(heard, apps)) return heard;
+        // Not understood, so the same few seconds are heard again: as English, and as a common short command. English comes first, as the short list hears a command in almost anything.
+        byte[] all = kept.toByteArray();
+        List<String> list = new ArrayList<>(Orders.COMMON);
+        list.add("[unk]");
+        String common;
+        try (Recognizer r = new Recognizer(model, RATE, new JSONArray(list).toString())) { common = again(r, all); }
+        if (mine != turn) return "";
+        model.close(); // One at a time: both would need too much memory.
+        model = null;
+        android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
+        getSystemService(android.app.ActivityManager.class).getMemoryInfo(memory);
+        if (memory.lowMemory || memory.availMem < ENGLISH_NEEDS) return Orders.COMMON.contains(common) ? common : heard; // Never at the cost of CarPlay or the music.
+        try (Model english = new Model(Voice.folder(this, Voice.ENGLISH).getPath()); Recognizer r = new Recognizer(english, RATE)) {
+            String e = again(r, all);
+            return Meaning.refused(e) || known(e, apps) ? e : Orders.COMMON.contains(common) ? common : heard;
         }
+    }
+
+    private static boolean known(String s, List<String> apps) { return !Orders.read(s, apps).what.equals("unknown"); }
+
+    private static String again(Recognizer r, byte[] all) throws JSONException {
+        r.acceptWaveForm(all, all.length);
+        return new JSONObject(r.getFinalResult()).optString("text");
     }
 
     static float loud(byte[] b, int n) {

@@ -16,7 +16,7 @@ Settings, Get apps installs [NewPipe](https://github.com/TeamNewPipe/NewPipe), [
 ## Look and voice (3.0.0)
 
 - Letters: Inter (OFL). Signs: Framework7 Icons (MIT). Apple's own font and symbols are not used, as their licence covers Apple devices only.
-- Voice: Vosk 0.3.75 with `vosk-model-small-en-in-0.4`, and JNA 5.18.1 (all Apache 2.0). The model (38 MB) is fetched once from alphacephei.com, after a tap, and checked (`Voice.java`). Then it works offline, only after a tap, in its own process that ends 45 seconds after use (`Ears.java`). What can be said is in `Orders.java`.
+- Voice: Vosk 0.3.75 with `vosk-model-small-hi-0.22` and `vosk-model-small-en-in-0.4`, and JNA 5.18.1 (all Apache 2.0). The models (44 and 38 MB) are fetched once from alphacephei.com, after a tap, and checked (`Voice.java`). Then it works offline, only after a tap, in its own process that ends 20 seconds after use (`Ears.java`). Any sentence can be said: Hindi is tried first, then English if there is enough free memory, then a few common commands. What a sentence means is in `Meaning.java`.
 - Licence texts are in `licences/`.
 
 ## Sportline screen (4.0.0)

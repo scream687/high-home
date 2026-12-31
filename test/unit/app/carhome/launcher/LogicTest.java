@@ -197,12 +197,56 @@ public class LogicTest {
         for (String[] one : all) assertEquals(one[0], one[1], Orders.read(one[0], apps).toString());
         assertEquals("previous", Orders.read("go back to the last track", apps).toString());
         assertEquals("cancel", Orders.read("go back", apps).toString());
-        assertTrue(Orders.needsPlace("take me to [unk]"));
-        assertTrue("no place yet", Orders.needsPlace("navigate to"));
-        assertFalse(Orders.needsPlace("take me home"));
-        assertFalse(Orders.needsPlace("open radio"));
-        java.util.List<String> heard = Orders.sentences(apps);
-        assertTrue(heard.contains("open spotify") && heard.contains("[unk]"));
-        for (String s : heard) assertTrue(s, s.equals("[unk]") || s.matches("[a-z ]+")); // The recogniser knows only these letters.
+        assertEquals("open:Videos", Orders.read("यूट्यूब खोलो", apps).toString());
+        assertEquals("a guess can be rude", "unknown", Orders.read("चिकनी चूत ले चलो", apps).toString());
+        for (String s : Orders.COMMON) assertNotEquals(s, "unknown", Orders.read(s, java.util.Arrays.asList("Maps", "YouTube", "Videos", "Phone")).what);
+    }
+
+    @Test public void understandsFreeHindiAndEnglish() {
+        java.util.List<String> apps = java.util.Arrays.asList("Music", "Radio", "Videos", "Phone", "Maps", "YouTube", "Spotify", "WhatsApp", "Camera", "Gallery", "Chrome", "NewPipe", "Metrolist", "Auxio", "LocalSend", "Calculator", "DiPlay", "Settings");
+        String[][] all = {
+            {"यार ये गाना अच्छा नहीं है कोई दूसरा लगा दो", "next"}, {"थोड़ी आवाज़ बढ़ा दो सुनाई नहीं दे रहा", "louder"}, {"मुझे जल्दी से घर पहुंचना है", "home"},
+            {"गाड़ी में पेट्रोल खत्म होने वाला है", "fuel"}, {"गाड़ी कहाँ खड़ी करूं", "parking"}, {"मुझे कनॉट प्लेस जाना है", "go:कनॉट प्लेस"},
+            {"राजीव चौक ले चलो", "go:राजीव चौक"}, {"यूट्यूब खोलो", "open:YouTube"}, {"स्पॉटिफाई खोल दो", "open:Spotify"},
+            {"व्हाट्सएप खोलो", "open:WhatsApp"}, {"कैमरा चालू करो", "open:Camera"}, {"पिछला गाना फिर से चलाओ", "previous"},
+            {"गाने की आवाज़ बहुत तेज है थोड़ा कम कर दो", "quieter"}, {"आज कितनी गाड़ी चलाई", "trip"}, {"क्या आज बारिश होगी", "weather"},
+            {"लाल किला जाने का रास्ता बताओ", "go:लाल किला"}, {"स्क्रीन बहुत चमक रही है डार्क कर दो", "dark"}, {"गाना बदलो", "next"},
+            {"गाना बंद कर दो यार", "pause"}, {"म्यूजिक चालू करो", "play"}, {"रेडियो लगाओ", "open:Radio"},
+            {"कार प्ले खोलो", "carplay"}, {"कार प्ले चलाओ ना", "carplay"}, {"एसी की आवाज़ ज्यादा है वॉल्यूम बढ़ाओ", "louder"},
+            {"आवाज़ तेज करो", "louder"}, {"आवाज़ बहुत तेज है", "quieter"}, {"आवाज बंद करो", "mute"},
+            {"गाना रोको", "pause"}, {"ऑफिस चलो", "work"}, {"ऑफिस के लिए देर हो रही है ऑफिस ले चलो", "work"},
+            {"दोस्त के घर ले चलो", "go:दोस्त के घर"}, {"पास में पेट्रोल पंप कहाँ है", "fuel"}, {"सीएनजी भरवानी है", "fuel"},
+            {"पार्किंग ढूंढो", "parking"}, {"पार्किंग का टाइमर चालू करो", "timer"}, {"टाइमर बंद करो", "timer off"},
+            {"टाइम क्या हुआ है", "time"}, {"कितने बजे हैं", "time"}, {"हवा कैसी है आज", "air"},
+            {"स्क्रीन दिख नहीं रही धूप में", "light"}, {"लाइट मोड कर दो", "light"}, {"रहने दो", "cancel"},
+            {"टेक मी होम", "home"}, {"टेक मी टू द एयरपोर्ट", "go:एयरपोर्ट"}, {"नेक्स्ट सॉन्ग प्लीज", "next"},
+            {"वॉल्यूम थोड़ा डाउन कर दो", "quieter"}, {"मेरी स्पीड क्या है", "speed"}, {"फोन लगाना है", "open:Phone"},
+            {"i want to go to india gate", "go:india gate"}, {"can you turn the volume down a little", "quieter"}, {"this song is boring", "next"},
+            {"let's go home", "home"}, {"i need to reach office fast", "work"}, {"switch to youtube", "open:YouTube"},
+            {"मुझे भूख लगी है", "unknown"}, {"बच्चा रो रहा है", "unknown"}, {"खिड़की बंद करो", "unknown"},
+            {"अरे यार क्या कर रहा है", "unknown"}, {"कल मीटिंग है ना", "unknown"}, {"वो घर चला गया", "unknown"},
+            {"गाना मत बदलो", "unknown"}, {"चलो ठीक है", "unknown"}, {"तुम कितने बजे आओगे", "unknown"},
+            {"मुझे सोने जाना है", "unknown"}, {"उसका फोन आया था", "unknown"}, {"दरवाज़ा खोलो", "unknown"},
+            {"लाइट बंद कर दो", "unknown"}, {"मम्मी को बता देना", "unknown"}, {"दो किलो आलू लेना है", "unknown"},
+            {"चलो खाना खाते हैं", "unknown"}, {"he went home yesterday", "unknown"}, {"i told him to go to sleep", "unknown"},
+            {"भाई घर की तरफ मोड़ लो अब", "home"}, {"सीधा घर ले चलो यार", "home"}, {"दफ्तर पहुंचना है जल्दी", "work"},
+            {"टंकी खाली हो रही है", "fuel"}, {"पास में कोई पेट्रोल पंप है क्या", "fuel"}, {"गाड़ी लगाने की जगह ढूंढो", "parking"},
+            {"कुछ बढ़िया सा म्यूजिक लगा दो", "play"}, {"कोई अच्छा सा गाना सुना दो", "play"}, {"गाना पॉज कर दो एक मिनट", "pause"},
+            {"ये वाला नहीं दूसरा गाना चला", "next"}, {"अरे ये गाना हटा कोई और लगा", "next"}, {"पहले वाला गाना वापस लगाओ", "previous"},
+            {"आवाज़ थोड़ी सी और तेज कर", "louder"}, {"कुछ सुनाई नहीं दे रहा है", "louder"}, {"साउंड थोड़ा धीमा कर देना", "quieter"},
+            {"एकदम चुप करा दो इसको", "mute"}, {"आंखों में लग रही है स्क्रीन की रोशनी", "dark"}, {"धूप में स्क्रीन नहीं दिख रही", "light"},
+            {"मौसम का हाल बताओ", "weather"}, {"छाता ले जाना पड़ेगा क्या", "weather"}, {"टाइम बता दो ज़रा", "time"},
+            {"आज हम कितने किलोमीटर चले", "trip"}, {"मैप खोल दो", "open:Maps"}, {"गैलरी दिखाओ", "open:Gallery"},
+            {"क्रोम खोलना", "open:Chrome"}, {"करोल बाग मेट्रो स्टेशन तक ले चलो", "go:करोल बाग मेट्रो स्टेशन"}, {"हमें इंडिया गेट जाना है", "go:इंडिया गेट"},
+            {"नेविगेट करो सरोजिनी नगर", "go:सरोजिनी नगर"}, {"मामा जी के घर चलो", "go:मामा जी के घर"}, {"एफएम चालू करो", "open:Radio"},
+            {"आईफोन कनेक्ट करो", "carplay"}, {"play something else", "next"}, {"bring me home", "home"},
+            {"where can we fill petrol", "fuel"}, {"i can't hear anything", "louder"}, {"it's way too loud", "quieter"},
+            {"how do i get to lotus temple", "go:lotus temple"}, {"show me some videos", "open:Videos"}, {"any chance of rain tonight", "weather"},
+            {"आज सब्ज़ी क्या बनानी है", "unknown"}, {"सीट बेल्ट लगा लो", "unknown"}, {"हॉर्न मत बजाओ", "unknown"},
+            {"वो आदमी बहुत तेज चला रहा है", "unknown"}, {"एसी तेज कर दो", "unknown"}, {"भैया थोड़ा साइड में रोकना", "unknown"},
+            {"मेरा सिर दर्द कर रहा है", "unknown"}, {"पापा ऑफिस से आ गए क्या", "unknown"}, {"कल स्कूल की छुट्टी है", "unknown"},
+            {"बिल कितना आया", "unknown"}, {"बहुत ट्रैफिक है आज", "unknown"}, {"लाल बत्ती है रुको", "unknown"},
+            {"she is going to have a baby", "unknown"}, {"what a lovely house", "unknown"}};
+        for (String[] one : all) { Orders.Order o = Orders.read(one[0], apps); assertEquals(one[0], Meaning.plain(one[1]), Meaning.plain(o.toString())); }
     }
 }
