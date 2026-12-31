@@ -249,4 +249,36 @@ public class LogicTest {
             {"she is going to have a baby", "unknown"}, {"what a lovely house", "unknown"}};
         for (String[] one : all) { Orders.Order o = Orders.read(one[0], apps); assertEquals(one[0], Meaning.plain(one[1]), Meaning.plain(o.toString())); }
     }
+
+    // ---- Factory apps, checked against the 126 apps found on the owner's display ----
+    static java.util.List<String> display() throws java.io.IOException { return java.nio.file.Files.readAllLines(java.nio.file.Paths.get("test/unit/display.txt")); }
+
+    @Test public void factoryAppsOfferedOnTheRealDisplay() throws Exception {
+        java.util.Set<String> safe = new java.util.TreeSet<>(), choice = new java.util.TreeSet<>();
+        for (String pkg : display()) { Factory.App a = Factory.find(pkg); if (a != null) (a.safe ? safe : choice).add(pkg); }
+        assertEquals(new java.util.TreeSet<>(Arrays.asList("com.adups.fota", "com.adups.fota.sysoper", "com.android.galaxy4", "com.android.wallpaper.holospiral",
+            "com.google.android.apps.pdfviewer", "com.google.android.feedback", "com.hcn.autouserguide", "com.mediatek.mtklogger", "com.mediatek.ygps")), safe);
+        assertEquals(new java.util.TreeSet<>(Arrays.asList("carhome.launcher", "com.abfota.systemUpdate", "com.baidu.map.location", "com.termux", "org.fdroid.fdroid")), choice);
+    }
+    @Test public void factoryAppsTheCarNeedsAreNeverOffered() throws Exception {
+        for (String pkg : new String[] {"com.hcn.autoradio", "com.hcn.swc", "com.hcn.autocan", "com.hcn.bluetoothservice", "com.hcn.mediaservice", "com.hcn.autosource", "com.hcn.autoeq",
+            "com.hcn.mcuupgrade", "com.hcn.autosetting", "com.auto.hcamera", "com.autochips.bluetooth", "com.android.launcher3", "com.android.systemui", "com.android.settings",
+            "com.google.android.gms", "com.google.android.webview", "com.google.android.packageinstaller", "com.mediatek.thermalmanager", "carhome.custom", "android"}) {
+            assertNull(pkg, Factory.find(pkg));
+            assertNotEquals(pkg, "", Factory.needed(pkg));
+        }
+    }
+    @Test public void appsTheOwnerKeepsAreNeverOffered() {
+        for (String pkg : new String[] {"com.google.android.youtube", "com.google.android.apps.maps", "com.spotify.music", "com.apple.android.music", "com.android.chrome"}) {
+            assertNull(pkg, Factory.find(pkg));
+            assertEquals(pkg, "Apps you chose to keep", Factory.needed(pkg));
+        }
+    }
+    @Test public void everyAppLeftOnHasAReason() throws Exception {
+        assertEquals("The car's own parts: radio, sound, camera, steering buttons", Factory.needed("com.hcn.swc"));
+        assertEquals("The factory home screen, to go back to if High Home ever fails", Factory.needed("com.android.launcher3"));
+        assertEquals("The factory home screen's looks. They don't run by themselves", Factory.needed("com.hcn.auto.theme.md03"));
+        assertEquals("Android and Google parts that other apps use", Factory.needed("com.google.android.gms"));
+        assertEquals("Not known to High Home, so better left on", Factory.needed("com.example"));
+    }
 }

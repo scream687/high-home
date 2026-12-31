@@ -89,12 +89,18 @@ public class HomeActivity extends Activity {
     private Fuel fuel;
     private Weather weather;
     private boolean fuelLog;
+    private static final String FACTORY = "Factory apps", HIDE = "Hide apps";
     private boolean visible, fetching, reading, muted, showHidden;
     private long nextWeather, fuelRead, asked;
 
     // ---- Life ----
+    /** The newest home screen. Two were once open at the same time despite singleTask; how is not known. A new one closes the one before. */
+    private static HomeActivity open;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (open != null) open.finishAndRemoveTask();
+        open = this;
         bold = font("inter_semibold.ttf", "sans-serif-medium");
         medium = font("inter_medium.ttf", "sans-serif-medium");
         figures = bold;
@@ -159,6 +165,7 @@ public class HomeActivity extends Activity {
         if (offer != null && Home.on(this)) closeOffer();
         CarPlay.onChange = this::showCarPlay;
         if (CarPlay.NAME.equals(sheetName)) openCarPlay();
+        if (FACTORY.equals(sheetName)) openFactory();
         showCarPlay();
         if (CarPlay.startNow(this)) go(CarPlay.open(this));
         if (fuelLog && SystemClock.elapsedRealtime() > fuelRead) readFuel();
@@ -170,7 +177,7 @@ public class HomeActivity extends Activity {
     /** Android removes an app a moment after its question closes, so the list is read again then. */
     @Override public void onWindowFocusChanged(boolean on) {
         super.onWindowFocusChanged(on);
-        if (on && "Speed up".equals(sheetName)) main.postDelayed(() -> { if (visible && "Speed up".equals(sheetName)) openCleanUp(); }, 2500);
+        if (on && FACTORY.equals(sheetName)) main.postDelayed(() -> { if (visible && FACTORY.equals(sheetName)) openFactory(); }, 2500);
     }
 
     @Override protected void onPause() {
@@ -185,6 +192,7 @@ public class HomeActivity extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeSheet(); }
 
     @Override protected void onDestroy() {
+        if (open == this) open = null;
         if (muted) muted(false);
         getSystemService(AudioManager.class).abandonAudioFocus(focus);
         background.shutdown();
@@ -375,7 +383,7 @@ public class HomeActivity extends Activity {
         Object size = root.getTag();
         build();
         root.setTag(size);
-        if ("Settings".equals(open)) openSettings(); else if ("All apps".equals(open)) openApps(); else if (CarPlay.NAME.equals(open)) openCarPlay(); else if ("Speed up".equals(open)) openCleanUp();
+        if ("Settings".equals(open)) openSettings(); else if ("All apps".equals(open)) openApps(); else if (CarPlay.NAME.equals(open)) openCarPlay(); else if (FACTORY.equals(open)) openFactory(); else if (HIDE.equals(open)) openHide();
     }
 
     private void build() {
@@ -1141,7 +1149,7 @@ set(source, muted ? app + ", muted" : app);
         setting(s, tripName, more.isEmpty() ? "Measured by GPS" : more, trip, () -> { if (fuelLog) openFuel(null); else openVehicle(); });
         for (int i = 0; i < 2; i++) { int n = i; setting(s, rowTitle[i], rowSub[i], "Open", () -> { tapRow(n); if ("Vehicle".equals(sheetName)) openVehicle(); }); }
         setting(s, "Your car", "The picture on the home screen", "Change", this::openCar);
-        setting(s, "Speed up this display", "Remove apps you don't use", "Open", this::openCleanUp);
+        setting(s, FACTORY, "Quit or turn off the ones you don't need", "Open", this::openFactory);
     }
 
     /** Changes how the screen looks. It can't change how the car drives, and says so. */
@@ -1295,7 +1303,8 @@ set(source, muted ? app + ", muted" : app);
         setting(list, "Get apps", "NewPipe, Metrolist, Auxio and LocalSend", "Open", this::openGet);
         int shape = Store.prefs(this).getInt("car shape", CarArt.SPORT);
         setting(list, "Your car", "Shape and colour, or your own picture", shape == CarArt.SPORT ? "Sportline" : shape == CarArt.PHOTO ? "Exter" : shape < 0 ? "Your picture" : CarArt.COLOUR[Store.prefs(this).getInt("car colour", 0)] + " " + CarArt.SHAPE[shape].toLowerCase(Locale.ROOT).replace("suv", "SUV"), this::openCar);
-        setting(list, "Speed up this display", "Remove apps you don't use", "Open", this::openCleanUp);
+        setting(list, FACTORY, "Quit or turn off the ones you don't need", "Open", this::openFactory);
+        setting(list, HIDE, "Keep apps you never open out of All apps", Apps.hidden(this).size() + " hidden", this::openHide);
         setting(list, "Units", "Fuel log itself always uses km, litres and kg", Logic.UNITS[Logic.units], () -> {
             Logic.units = (Logic.units + 1) % Logic.UNITS.length;
             Store.prefs(this).edit().putInt("units", Logic.units).remove("limit").apply();
@@ -1399,22 +1408,88 @@ set(source, muted ? app + ", muted" : app);
         if (choice != Welcome.OFF && !muted) Welcome.play(getApplicationContext(), () -> say(choice == Welcome.OWN ? "This display can't play that file" : "This display has no voice installed. Use your own recording"));
     }
 
-    /** Android lets no app remove others by itself: each one opens Android's own question or page. */
-    private void openCleanUp() {
-        FrameLayout s = openSheet("Speed up"), list = new FrameLayout(this);
+    /** Android lets no app turn off others by itself: each one opens Android's own question or page. */
+    private void openFactory() {
+        ScrollView old = sheet == null || !FACTORY.equals(sheetName) ? null : sheet.findViewWithTag("list");
+        int at = old == null ? 0 : old.getScrollY();
+        FrameLayout s = openSheet(FACTORY), list = new FrameLayout(this);
         ScrollView scroll = new ScrollView(this);
+        scroll.setTag("list");
         scroll.addView(list);
         settingY = 0;
-        for (String[] a : Apps.EXTRA) {
-            Boolean ours = Apps.removable(this, a[0]);
-            if (ours == null) continue;
-            setting(list, a[1], a[2], ours ? "Remove" : "Turn off", () -> {
-                if (!go(new Intent(ours ? Intent.ACTION_DELETE : android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", a[0], null)))) say("This display didn't open that page");
-            });
-        }
-        if (settingY == 0) setting(list, "All clean", "Nothing left to remove here", "Done", this::closeSheet);
+        setting(list, "Quit them all now", "Closes them until something starts them again", "Quit", () -> {
+            Apps.quit(this);
+            say("Closed what was running in the background");
+        });
+        factory(list, "Safe to turn off", a -> a.safe, false);
+        factory(list, "Your choice", a -> !a.safe, false);
+        factory(list, "Turned off", a -> true, true);
+        heading(list, "Leave these on");
+        setting(list, "Needed apps", "Radio, camera, steering buttons and Android itself", "See why", this::openNeeded);
+        setting(list, HIDE, "For apps that must stay on but you never open", "Choose", this::openHide);
         list.setMinimumHeight(px(settingY));
         put(s, scroll, 0, 98, grid.sheet[2], grid.sheet[3] - 98);
+        if (at > 0) scroll.post(() -> scroll.scrollTo(0, at));
+    }
+
+    private void factory(FrameLayout list, String title, java.util.function.Predicate<Factory.App> which, boolean off) {
+        boolean first = true;
+        for (Factory.App a : Factory.ALL) {
+            int state = Apps.state(this, a.pkg);
+            if (state == Apps.GONE || off != (state == Apps.OFF) || !which.test(a)) continue;
+            if (first) heading(list, title);
+            first = false;
+            String use = off ? null : Apps.use(this, a.pkg);
+            boolean remove = state == Apps.REMOVE;
+            setting(list, a.name, use != null ? use : a.why, off ? "Turn on" : remove ? "Remove" : "Turn off", () -> {
+                if (!go(new Intent(remove ? Intent.ACTION_DELETE : Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", a.pkg, null)))) say("This display didn't open that page");
+                else if (!remove) Toast.makeText(this, off ? "Tap Enable, then go back" : "Tap Disable, then go back. If it is grey, this display doesn't allow it", Toast.LENGTH_LONG).show();
+            });
+        }
+    }
+
+    private void heading(FrameLayout in, String title) {
+        text(in, title, 32, settingY + 26, grid.sheet[2] - 64, 32, 24, bold, p.accent, Gravity.START);
+        line(in, 0, settingY + 70, grid.sheet[2], 2);
+        settingY += 72;
+    }
+
+    private void openNeeded() {
+        FrameLayout s = openSheet("Needed apps");
+        background.execute(() -> {
+            StringBuilder all = new StringBuilder();
+            for (java.util.Map.Entry<String, Set<String>> e : Apps.needed(getApplicationContext()).entrySet()) all.append(e.getKey()).append(":\n").append(TextUtils.join(", ", e.getValue())).append("\n\n");
+            main.post(() -> {
+                if (sheet != s) return;
+                ScrollView scroll = new ScrollView(this);
+                FrameLayout page = new FrameLayout(this);
+                TextView t = text(page, all.toString().trim(), 32, 16, grid.sheet[2] - 64, 100, 24, medium, p.ink, Gravity.START);
+                t.setSingleLine(false);
+                t.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                page.setPadding(0, 0, 0, px(32));
+                scroll.addView(page);
+                put(s, scroll, 0, 98, grid.sheet[2], grid.sheet[3] - 98);
+            });
+        });
+    }
+
+    /** Every app, the hidden ones pale. A tap hides one or brings it back, and the list stays where it is. */
+    private void openHide() {
+        FrameLayout s = openSheet(HIDE);
+        load(s, true, a -> {
+            hide(a);
+            a.hidden = !a.hidden;
+            GridView g = s.findViewWithTag("list");
+            ((BaseAdapter) g.getAdapter()).notifyDataSetChanged();
+        }, null);
+    }
+
+    private void hide(Apps.App a) {
+        Set<String> hidden = Apps.hidden(this);
+        boolean hide = hidden.add(a.id);
+        if (!hide) hidden.remove(a.id);
+        Store.prefs(this).edit().putStringSet("hidden", hidden).apply();
+        say(a.name + (hide ? " hidden" : " is back"));
     }
 
     private void openAbout() {
@@ -1522,11 +1597,7 @@ set(source, muted ? app + ", muted" : app);
     /** Asked for each time, so new installs appear by themselves. Hold an app to hide it or bring it back. */
     private void loadApps(FrameLayout s) {
         load(s, showHidden, a -> { closeSheet(); if (!go(a.intent())) say("Couldn't open " + a.name); }, a -> {
-            Set<String> hidden = Apps.hidden(this);
-            boolean hide = hidden.add(a.id);
-            if (!hide) hidden.remove(a.id);
-            Store.prefs(this).edit().putStringSet("hidden", hidden).apply();
-            say(a.name + (hide ? " hidden. Find it under Show hidden" : " is back"));
+            hide(a);
             loadApps(s);
         });
     }

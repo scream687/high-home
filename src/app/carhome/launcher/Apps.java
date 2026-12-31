@@ -1,8 +1,10 @@
 package app.carhome.launcher;
 
+import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
@@ -13,6 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /** Finds the apps on this display. Car displays differ, so nothing here depends on one maker's apps. */
@@ -166,26 +170,37 @@ final class Apps {
         return new Intent(Intent.ACTION_VIEW, Uri.parse(point ? "geo:" + to + "?q=" + to : "geo:0,0?q=" + Uri.encode(to))).setPackage(m);
     }
 
-    /** Apps a 1 GB display does better without. Nothing from the display's maker: its radio, sound and buttons depend on those. */
-    static final String[][] EXTRA = {
-        {"carhome.launcher", "Old Car Home", "A second home screen that also runs all the time"},
-        {"com.google.android.youtube", "YouTube", "Large, and works in the background"},
-        {"com.google.android.apps.maps", "Google Maps", "Not needed when you use maps in CarPlay"},
-        {"com.convx.music", "Convx", "Metrolist does the same and is much smaller"},
-        {"com.spotify.music", "Spotify", "Not needed when music comes from the iPhone"},
-        {"com.apple.android.music", "Apple Music", "Not needed when music comes from the iPhone"},
-        {"com.google.android.apps.pdfviewer", "PDF viewer", "Not needed in a car"},
-        {"org.fdroid.fdroid", "F-Droid", "An app store that checks for updates"},
-        {"com.adups.fota", "Adups updater", "Known for sending data. May stop system updates"},
-        {"com.google.android.feedback", "Google feedback", "Only sends error reports"},
-        {"com.termux", "Termux", "Remove this last, once all is set up"},
-    };
+    static final int GONE = 0, OFF = 1, TURN_OFF = 2, REMOVE = 3;
 
-    /** True when it can be removed, false when it can only be turned off, null when it is gone or already off. */
-    static Boolean removable(Context c, String pkg) {
+    /** Whether an app is here and on, and if so whether it can be removed or, being part of the display, only turned off. */
+    static int state(Context c, String pkg) {
         try {
-            android.content.pm.ApplicationInfo a = c.getPackageManager().getApplicationInfo(pkg, 0);
-            return !a.enabled ? null : (a.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0;
-        } catch (android.content.pm.PackageManager.NameNotFoundException e) { return null; }
+            ApplicationInfo a = c.getPackageManager().getApplicationInfo(pkg, 0);
+            return !a.enabled ? OFF : (a.flags & ApplicationInfo.FLAG_SYSTEM) != 0 ? TURN_OFF : REMOVE;
+        } catch (PackageManager.NameNotFoundException e) { return GONE; }
+    }
+
+    /** What this home screen uses the app for, or null. */
+    static String use(Context c, String pkg) {
+        if (pkg.equals(maps(c))) return "High Home uses this for Map, Work and Home";
+        String[] names = {"Videos", "Music", "third", "Phone"};
+        for (int i = 0; i < names.length; i++) { String id = button(c, i); if (id != null && pkg.equals(pkg(id))) return "High Home's " + names[i] + " button opens this"; }
+        return null;
+    }
+
+    /** Closes what the offered apps do in the background. Android spares the one that is playing, and any may start again. */
+    static void quit(Context c) {
+        ActivityManager m = c.getSystemService(ActivityManager.class);
+        for (Factory.App a : Factory.ALL) if (state(c, a.pkg) >= TURN_OFF) m.killBackgroundProcesses(a.pkg);
+    }
+
+    /** The apps to leave on, by reason. Slow: not for the main thread. */
+    static Map<String, Set<String>> needed(Context c) {
+        PackageManager pm = c.getPackageManager();
+        Map<String, Set<String>> out = new TreeMap<>();
+        for (ApplicationInfo a : pm.getInstalledApplications(0))
+            if ((a.flags & ApplicationInfo.FLAG_SYSTEM) != 0 && Factory.find(a.packageName) == null)
+                out.computeIfAbsent(Factory.needed(a.packageName), k -> new TreeSet<>()).add(a.loadLabel(pm).toString());
+        return out;
     }
 }
