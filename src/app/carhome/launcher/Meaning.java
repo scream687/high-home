@@ -46,7 +46,7 @@ final class Meaning {
         {"air", "प्रदूषण|पॉल्यूशन|एक्यूआई|ए क्यू आई|pollution|air quality"}, {"air", "हवा", "कैसी|साफ|खराब|क्वालिटी"},
         {"weather", "मौसम|वेदर|तापमान|टेंपरेचर|टेम्परेचर|weather|temperature|umbrella|छाता"}, {"weather", "बारिश|rain|raining|fog|कोहरा", "क्या|होगी|होगा|है|will|is|any|does|do"}, {"weather", "गर्मी|ठंड|ठंडी|सर्दी|hot|cold", "कितनी|कितना|how|outside|बाहर"},
         {"time", "टाइम|समय|time", "क्या|बताओ|बता|बताइए|हुआ|what|tell|now|check", "!इस समय|साथ|में|लगेगा|लगेंगे|कब|zone"}, {"time", "(?<=^ )कितने बजे|अभी कितने बजे|कितना बजा|कितने बज|कितने बज गए|how late is it"},
-        {"speed", "स्पीड|रफ्तार", "क्या|कितनी|बताओ"}, {"speed", "how fast|my speed|what speed"},
+        {"speed", "स्पीड|रफ्तार|speed", "क्या|कितनी|बताओ"}, {"speed", "how fast|my speed|what speed"},
         {"trip", "कितनी|कितना|कितने|how far|how many|how much", "गाडी चलाई|चलाई|चली|चले|किलोमीटर|दूरी|driven|drive|covered|gone|kilometres|kilometers|km", "!से|लगेगा|दूर है|to"}, {"trip", "distance today|distance driven|distance covered"},
         {"carplay", "कारप्ले|कार प्ले|कार प्लेयर|carplay|car play"}, {"carplay", "आईफोन|iphone|i phone|मेरा फोन|my phone", "जोडो|कनेक्ट|connect"},
         {"apps", "सारे ऐप|सारे ऐप्स|सभी ऐप|ऐप्स|ऑल ऐप्स|all apps|my apps"}, {"settings", "सेटिंग|सेटिंग्स|settings?"},

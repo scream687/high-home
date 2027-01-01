@@ -199,7 +199,7 @@ public class LogicTest {
         assertEquals("cancel", Orders.read("go back", apps).toString());
         assertEquals("open:Videos", Orders.read("यूट्यूब खोलो", apps).toString());
         assertEquals("a guess can be rude", "unknown", Orders.read("चिकनी चूत ले चलो", apps).toString());
-        for (String s : Orders.COMMON) assertNotEquals(s, "unknown", Orders.read(s, java.util.Arrays.asList("Maps", "YouTube", "Videos", "Phone")).what);
+        for (String s : COMMON) assertNotEquals(s, "unknown", Orders.read(s, java.util.Arrays.asList("Maps", "YouTube", "Videos", "Phone")).what);
     }
 
     @Test public void understandsFreeHindiAndEnglish() {
@@ -258,7 +258,7 @@ public class LogicTest {
         for (String pkg : display()) { Factory.App a = Factory.find(pkg); if (a != null) (a.safe ? safe : choice).add(pkg); }
         assertEquals(new java.util.TreeSet<>(Arrays.asList("com.adups.fota", "com.adups.fota.sysoper", "com.android.galaxy4", "com.android.wallpaper.holospiral",
             "com.google.android.apps.pdfviewer", "com.google.android.feedback", "com.hcn.autouserguide", "com.mediatek.mtklogger", "com.mediatek.ygps")), safe);
-        assertEquals(new java.util.TreeSet<>(Arrays.asList("carhome.launcher", "com.abfota.systemUpdate", "com.baidu.map.location", "com.termux", "org.fdroid.fdroid")), choice);
+        assertEquals(new java.util.TreeSet<>(Arrays.asList("carhome.launcher", "com.abfota.systemUpdate", "com.android.chrome", "com.baidu.map.location", "com.termux", "org.fdroid.fdroid")), choice);
     }
     @Test public void factoryAppsTheCarNeedsAreNeverOffered() throws Exception {
         for (String pkg : new String[] {"com.hcn.autoradio", "com.hcn.swc", "com.hcn.autocan", "com.hcn.bluetoothservice", "com.hcn.mediaservice", "com.hcn.autosource", "com.hcn.autoeq",
@@ -269,7 +269,7 @@ public class LogicTest {
         }
     }
     @Test public void appsTheOwnerKeepsAreNeverOffered() {
-        for (String pkg : new String[] {"com.google.android.youtube", "com.google.android.apps.maps", "com.spotify.music", "com.apple.android.music", "com.android.chrome"}) {
+        for (String pkg : new String[] {"com.google.android.youtube", "com.google.android.apps.maps", "com.spotify.music", "com.apple.android.music"}) {
             assertNull(pkg, Factory.find(pkg));
             assertEquals(pkg, "Apps you chose to keep", Factory.needed(pkg));
         }
@@ -281,4 +281,47 @@ public class LogicTest {
         assertEquals("Android and Google parts that other apps use", Factory.needed("com.google.android.gms"));
         assertEquals("Not known to High Home, so better left on", Factory.needed("com.example"));
     }
+    @Test public void theWebEngineStaysOnWhenChromeIsOffered() {
+        assertFalse(Factory.find("com.android.chrome").safe);
+        assertNull(Factory.find("com.google.android.webview"));
+    }
+    @Test public void eachProcessorGetsItsOwnBrowserFile() {
+        assertTrue(Get.browser(new String[] {"arm64-v8a", "armeabi-v7a"})[Get.FILE].endsWith("arm64-v8a-release.apk"));
+        assertTrue(Get.browser(new String[] {"armeabi-v7a", "armeabi"})[Get.FILE].endsWith("armeabi-v7a-release.apk"));
+        assertTrue(Get.browser(new String[] {"x86_64"})[Get.FILE].endsWith("universal-release.apk"));
+        assertTrue(Get.browser(null)[Get.FILE].endsWith("universal-release.apk"));
+    }
+    @Test public void everythingNeedleCanPickIsAskedAbout() throws Exception {
+        String tools = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("lib/arm64-v8a/libneedletools.so")), "UTF-8");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"name\": ?\"([a-z_]+)\", ?\"description").matcher(tools);
+        int n = 0;
+        for (; m.find(); n++) assertFalse(m.group(1), Needle.question(Needle.order(m.group(1), "Jaipur")).isEmpty());
+        assertEquals(19, n);
+        assertNull(Needle.order("open_app", " "));
+        assertNull(Needle.order("sell_the_car", ""));
+    }
+    @Test public void lowStorageIsNoticedBeforeItIsFull() {
+        assertTrue(Logic.storageLow(0));
+        assertTrue(Logic.storageLow(499_000_000L));
+        assertFalse(Logic.storageLow(500_000_000L));
+        assertEquals("0.1 GB free", Logic.storage(126_000_000L));
+        assertEquals("12.3 GB free", Logic.storage(12_300_000_000L));
+    }
+    /** The voice model writes English words in English letters, also inside a Hindi sentence, and adds full stops and commas. */
+    @Test public void hindiAndEnglishLettersInOneSentence() {
+        String[][] all = {{"मेरी speed क्या है.", "speed"}, {"Volume बढ़ाओ.", "louder"}, {"थोड़ा volume कम कर दो", "quieter"}, {"Petrol pump कहाँ है?", "fuel"}, {"Parking ढूंढो.", "parking"},
+            {"आज weather कैसा है?", "weather"}, {"YouTube खोलो.", "open:YouTube"}, {"CarPlay चालू करो.", "carplay"}, {"अगला song लगाओ!", "next"}, {"मुझे office जाना है.", "work"}, {"FM चालू करो.", "open:Radio"},
+            {"हमें India Gate जाना है.", "go:india gate"}, {"Music बंद करो.", "pause"}, {"Time क्या हुआ है?", "time"}, {"Setting खोलो", "settings"}};
+        for (String[] s : all) assertEquals(s[0], s[1], Orders.read(s[0], Arrays.asList("Maps", "YouTube", "Videos", "Phone", "Radio")).toString());
+    }
+    private static final java.util.List<String> COMMON = java.util.Arrays.asList(
+        "गाना बदलो", "अगला गाना", "नेक्स्ट सांग", "नेक्स्ट गाना लगाओ", "गाना चेंज करो", "पिछला गाना", "प्रीवियस सांग", "लास्ट सांग",
+        "गाना चलाओ", "म्यूजिक चलाओ", "प्ले म्यूजिक", "प्ले सांग", "म्यूजिक बंद करो", "गाना बंद करो", "गाना रोको", "स्टॉप म्यूजिक",
+        "पॉज म्यूजिक", "वॉल्यूम बढ़ाओ", "आवाज बढ़ाओ", "आवाज तेज करो", "वॉल्यूम अप", "वॉल्यूम कम करो", "आवाज कम करो", "आवाज धीमी करो",
+        "वॉल्यूम डाउन", "म्यूट करो", "म्यूट कर दो", "आवाज बंद करो", "आवाज चालू करो", "घर चलो", "घर ले चलो", "टेक मी होम",
+        "गो होम", "ऑफिस चलो", "ऑफिस ले चलो", "टेक मी टू ऑफिस", "पेट्रोल पंप ढूंढो", "पेट्रोल पंप कहां है", "पेट्रोल भरवाना है", "सीएनजी पंप ढूंढो",
+        "पार्किंग कहां है", "पार्किंग ढूंढो", "पार्किंग टाइमर चालू करो", "टाइमर बंद करो", "रेडियो चलाओ", "रेडियो खोलो", "ओपन रेडियो", "वीडियो चलाओ",
+        "ओपन वीडियो", "कार प्ले खोलो", "कार प्ले चलाओ", "ओपन कार प्ले", "मैप खोलो", "ओपन मैप्स", "यूट्यूब खोलो", "ओपन यूट्यूब",
+        "सेटिंग खोलो", "ओपन सेटिंग", "स्क्रीन डार्क करो", "डार्क मोड", "नाइट मोड", "लाइट मोड", "स्क्रीन लाइट करो", "मौसम कैसा है",
+        "आज मौसम कैसा है", "बारिश होगी क्या", "टाइम क्या हुआ है", "कितने बजे हैं", "टाइम बताओ", "हेल्प", "कैंसिल", "रहने दो");
 }

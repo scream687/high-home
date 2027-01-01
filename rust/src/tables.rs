@@ -53,7 +53,7 @@ pub const ROWS: &[&[&str]] = &[
     &["weather", "गर्मी|ठंड|ठंडी|सर्दी|hot|cold", "कितनी|कितना|how|outside|बाहर"],
     &["time", "टाइम|समय|time", "क्या|बताओ|बता|बताइए|हुआ|what|tell|now|check", "!इस समय|साथ|में|लगेगा|लगेंगे|कब|zone"],
     &["time", "^कितने बजे|अभी कितने बजे|कितना बजा|कितने बज|कितने बज गए|how late is it"],
-    &["speed", "स्पीड|रफ्तार", "क्या|कितनी|बताओ"],
+    &["speed", "स्पीड|रफ्तार|speed", "क्या|कितनी|बताओ"],
     &["speed", "how fast|my speed|what speed"],
     &["trip", "कितनी|कितना|कितने|how far|how many|how much", "गाडी चलाई|चलाई|चली|चले|किलोमीटर|दूरी|driven|drive|covered|gone|kilometres|kilometers|km", "!से|लगेगा|दूर है|to"],
     &["trip", "distance today|distance driven|distance covered"],

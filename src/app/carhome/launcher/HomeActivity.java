@@ -99,6 +99,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Store.prefs(this).edit().remove("ai key").apply(); // 4.9.0 kept one for an AI on the internet.
         if (open != null) open.finishAndRemoveTask();
         open = this;
         bold = font("inter_semibold.ttf", "sans-serif-medium");
@@ -124,6 +125,7 @@ public class HomeActivity extends Activity {
         if (Store.prefs(this).getBoolean("muted", false)) volume(true); // The power went while muted.
         Store.prefs(this).edit().putBoolean("muted", false).apply();
         Welcome.maybe(getApplicationContext());
+        if (Logic.storageLow(getFilesDir().getUsableSpace())) Toast.makeText(this, "Storage is almost full, so settings may be lost. See Settings", Toast.LENGTH_LONG).show();
     }
 
     /** Lays the screen out again if the room for it changed: first start, turned, or split screen. */
@@ -847,7 +849,10 @@ set(source, muted ? app + ", muted" : app);
                 }
                 @Override public void done(String words) {
                     quiet(IDLE);
-                    if (words == null) answer("I can't use the microphone"); else if (words.isEmpty()) answer("Didn't catch that, try again"); else obey(Orders.read(words, names));
+                    if (words == null) answer("I can't use the microphone"); else if (words.isEmpty()) answer("Didn't catch that, try again"); else {
+                        Orders.Order o = Orders.read(words, names);
+                        if (o.what.equals("unknown") && Needle.here(HomeActivity.this)) askNeedle(words); else obey(o);
+                    }
                 }
             }); else quiet(IDLE); });
         });
@@ -875,6 +880,35 @@ set(source, muted ? app + ", muted" : app);
         orb.setScaleY(1);
         if (!muted) getSystemService(AudioManager.class).abandonAudioFocus(focus);
     }
+
+    private static final String MEANT = "Did you mean?";
+
+    /** Needle is often wrong, so it only ever asks. Nothing happens without a tap on Yes. */
+    private void askNeedle(String words) {
+        int mine = ++needleTurn;
+        set(askText, "Thinking");
+        new Thread(() -> { // Its own, as it takes seconds and must not hold up the rest.
+            Orders.Order o = Needle.guess(this, words);
+            main.post(() -> {
+                if (mine != needleTurn || !visible || Ears.on) return;
+                if (o == null) { obey(new Orders.Order("unknown", "")); return; }
+                set(askText, IDLE);
+                showMeant(o);
+                if (speaks && !muted) speech.speak("Did you mean: " + Needle.question(o), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "n");
+            });
+        }).start();
+    }
+
+    private void showMeant(Orders.Order o) {
+        FrameLayout s = openSheet(MEANT);
+        settingY = 98;
+        setting(s, Needle.question(o), "Do this now", "Yes", () -> { closeSheet(); obey(o); });
+        setting(s, "Something else", "Nothing happens", "No", this::closeSheet);
+        main.postDelayed(() -> { if (sheet == s) closeSheet(); }, 12000);
+    }
+
+    /** Counts the sentences, so a late guess at an earlier one is dropped. */
+    private int needleTurn;
 
     /** Shown, and said aloud if the display has a voice. */
     private void answer(String s) {
@@ -1300,11 +1334,15 @@ set(source, muted ? app + ", muted" : app);
         boolean isHome = Home.on(this);
         setting(list, "Home screen", "Open High Home when the display starts", isHome ? "On" : "Choose", () -> { if (!isHome) offerHome(); else if (!Home.page(this)) say(NO_PAGE); });
         setting(list, CarPlay.NAME, "Maps, music and calls from your iPhone", CarPlay.open(this) != null ? "Ready" : "Set up", this::openCarPlay);
-        setting(list, "Get apps", "NewPipe, Metrolist, Auxio and LocalSend", "Open", this::openGet);
+        setting(list, "Get apps", "EinkBro browser, NewPipe, Metrolist and more", "Open", this::openGet);
         int shape = Store.prefs(this).getInt("car shape", CarArt.SPORT);
         setting(list, "Your car", "Shape and colour, or your own picture", shape == CarArt.SPORT ? "Sportline" : shape == CarArt.PHOTO ? "Exter" : shape < 0 ? "Your picture" : CarArt.COLOUR[Store.prefs(this).getInt("car colour", 0)] + " " + CarArt.SHAPE[shape].toLowerCase(Locale.ROOT).replace("suv", "SUV"), this::openCar);
         setting(list, FACTORY, "Quit or turn off the ones you don't need", "Open", this::openFactory);
         setting(list, HIDE, "Keep apps you never open out of All apps", Apps.hidden(this).size() + " hidden", this::openHide);
+        long free = getFilesDir().getUsableSpace();
+        setting(list, "Storage", Logic.storageLow(free) ? "Almost full: apps crash and settings are lost" : "Apps crash and settings are lost when it is full", Logic.storage(free), () -> {
+            if (!go(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) && !go(new Intent(Settings.ACTION_SETTINGS))) say("Open Storage in Android's settings");
+        });
         setting(list, "Units", "Fuel log itself always uses km, litres and kg", Logic.UNITS[Logic.units], () -> {
             Logic.units = (Logic.units + 1) % Logic.UNITS.length;
             Store.prefs(this).edit().putInt("units", Logic.units).remove("limit").apply();
@@ -1488,20 +1526,21 @@ set(source, muted ? app + ", muted" : app);
         Set<String> hidden = Apps.hidden(this);
         boolean hide = hidden.add(a.id);
         if (!hide) hidden.remove(a.id);
-        Store.prefs(this).edit().putStringSet("hidden", hidden).apply();
-        say(a.name + (hide ? " hidden" : " is back"));
+        boolean saved = Store.prefs(this).edit().putStringSet("hidden", hidden).commit(); // Waits, to know whether it worked.
+        say(saved ? a.name + (hide ? " hidden" : " is back") : "Could not be saved. See Storage in Settings");
     }
 
     private void openAbout() {
         words(openSheet("About and privacy"),
             "No account, no ads and no tracking. Your trips, places and settings stay on this display.",
+            "Needle guesses unclear sentences on this display and asks first.",
             "For weather, your position to about 1 km goes to Open-Meteo.com (data licence CC BY 4.0).",
             "Work, Home and nearby places open in your maps app, which then knows where you go.",
             "Install and the voice download only start when you tap. Notification access only shows the song.",
             "Speed comes from GPS. Trust your car's own speedometer.",
             "Based on Car Home 1.3.0 by Tanmay Pandey, MIT licence. This is a changed, personal copy.",
             "Exter photo: Connect2Sam, Wikimedia Commons, CC BY 3.0. Cut out, painted white and the plate blanked.",
-            "Voice: Vosk, Apache 2.0. Letters: Inter, OFL. Signs: Framework7 Icons, MIT.",
+            "Voice: TinyASR, Apache 2.0, and Silero VAD, MIT. Letters: Inter, OFL. Signs: Framework7 Icons, MIT.",
             "DiPlay (GPL-3.0) is a separate, unofficial app. Apple made or approved neither.");
     }
 

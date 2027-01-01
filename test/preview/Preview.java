@@ -76,12 +76,16 @@ public class Preview {
     /** Draw the end of a long page, not its start. */
     static boolean below;
 
+    /** Whether the next shot shows what Needle asks. */
+    static boolean meant;
+
     static void shot(String name, int w, int h, String... taps) throws Exception {
         TextView.CUT.clear();
         HomeActivity a = new HomeActivity();
         a.onCreate(null);
         turn(a, w, h);
         a.onResume();
+        if (meant) { java.lang.reflect.Method m = HomeActivity.class.getDeclaredMethod("showMeant", Orders.Order.class); m.setAccessible(true); m.invoke(a, new Orders.Order("timer", "")); meant = false; }
         turn(a, w, h);
         for (String t : taps) {
             View v = find(a.content, t);
@@ -119,6 +123,7 @@ public class Preview {
             base(); shot(n + "-about", z[0], z[1], "All apps", "Settings", "About and privacy, Open");
             base(); CarPlay.here = true; shot(n + "-carplay-ready", z[0], z[1]);
             base(); shot(n + "-carplay-page", z[0], z[1], "Settings", "CarPlay");
+            base(); meant = true; shot(n + "-meant", z[0], z[1]);
             base(); shot(n + "-get", z[0], z[1], "Settings", "Get apps");
             base(); shot(n + "-carplay-help", z[0], z[1], "Settings", "CarPlay", "How to connect, Read");
             base(); Install.app = CarPlay.APP; Install.percent = 100; shot(n + "-carplay-loading", z[0], z[1]);

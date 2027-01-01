@@ -22,6 +22,7 @@ final class Factory {
         new App(true, "com.android.wallpaper.holospiral", "Spiral wallpaper", "A moving wallpaper. Slow if it was chosen"),
         new App(false, "carhome.launcher", "Old Car Home", "A second home screen that also runs all the time"),
         new App(false, "com.convx.music", "Convx", "Metrolist does the same and is much smaller"),
+        new App(false, "com.android.chrome", "Chrome", "Heavy. Install EinkBro in Get apps first"), // Android then uses its own web engine, com.google.android.webview.
         new App(false, "com.baidu.map.location", "Baidu location", "A Chinese location service. Check your maps after"),
         new App(false, "com.abfota.systemUpdate", "System update", "Turn off only if you never update the display"),
         new App(false, "org.fdroid.fdroid", "F-Droid", "An app store that checks for updates"),
@@ -29,7 +30,7 @@ final class Factory {
     };
 
     /** The owner uses these, so they are neither offered nor closed. */
-    private static final java.util.List<String> KEPT = java.util.Arrays.asList("com.google.android.youtube", "com.google.android.apps.maps", "com.spotify.music", "com.apple.android.music", "com.android.chrome");
+    private static final java.util.List<String> KEPT = java.util.Arrays.asList("com.google.android.youtube", "com.google.android.apps.maps", "com.spotify.music", "com.apple.android.music");
 
     private Factory() {}
 

@@ -1,0 +1,22 @@
+[package]
+name = "ears"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# An unchanged copy of its source, as the whole project with every language is 2 GB. From github.com/dkaraush/tinyasr,
+# commit 82df8aaa266baacd80f54f80459028dd24e55b31: the one the model files in Voice.java belong to.
+tinyasr = { path = "tinyasr" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

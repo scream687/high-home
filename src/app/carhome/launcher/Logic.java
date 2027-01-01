@@ -64,6 +64,10 @@ final class Logic {
 
     static int unitsFor(String country) { return country.equals("US") || country.equals("LR") ? US : country.equals("GB") ? UK : METRIC; }
     static double dist(double km) { return units == METRIC ? km : km / 1.609344; }
+    /** On a full display Android saves nothing: settings and permissions are gone after a restart, and apps crash. */
+    static boolean storageLow(long free) { return free < 500_000_000L; }
+    static String storage(long free) { return String.format(java.util.Locale.ROOT, "%.1f GB free", free / 1e9); }
+
     static String distUnit() { return units == METRIC ? "km" : "mi"; }
     static String speedUnit() { return units == METRIC ? "km/h" : "mph"; }
     static String deg(double celsius) { return Math.round(units == US ? celsius * 9 / 5 + 32 : celsius) + "°"; }
